@@ -9,15 +9,15 @@ class Jellyfin_API:
         self.api_key = api_key
 
         self.headers = {
-            "X-Emby-Token": self.api_key,
             "Content-Type": "application/json"
         }
 
     def _get_resp(self, endpoint, params=None) -> dict | None:
         url = f"{self.base_url}{endpoint}"
-        
+        final_params = {"ApiKey": self.api_key, **(params or {})}
+
         try:
-            resp = requests.get(url, headers=self.headers, params=params, timeout=15)
+            resp = requests.get(url, headers=self.headers, params=final_params, timeout=15)
             resp.raise_for_status()
             return resp.json()
         except requests.exceptions.RequestException as e:
@@ -26,8 +26,9 @@ class Jellyfin_API:
 
     def _post(self, endpoint, params=None) -> bool:
         url = f"{self.base_url}{endpoint}"
+        final_params = {"ApiKey": self.api_key, **(params or {})}
         try:
-            resp = requests.post(url, headers=self.headers, params=params, timeout=15)
+            resp = requests.post(url, headers=self.headers, params=final_params, timeout=15)
             resp.raise_for_status()
             return True
         except requests.exceptions.RequestException as e:
