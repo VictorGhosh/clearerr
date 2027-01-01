@@ -422,7 +422,7 @@ class Library():
                     break
 
     def remove_media(self, media, dry_run: bool) -> bool:
-        '''Remove a movie or season and its files. Dry run does all the same checks but stops before removing.'''
+        '''Remove a movie or season and its files. Dry run only checks if it can be removed.'''
         if isinstance(media, Season):
             return self._remove_season(media, dry_run)
         return self._remove_movie(media, dry_run)
@@ -441,8 +441,8 @@ class Library():
             return False
 
         if dry_run:
-            log.info(f"Dry run, would remove {radarr_movie['path']} with Radarr")
-            return False
+            log.info(f"Radarr can remove {radarr_movie['path']}")
+            return True
 
         if not r.delete_movie(radarr_movie['id']):
             return False
@@ -471,8 +471,8 @@ class Library():
                 return False
 
         if dry_run:
-            log.info(f"Dry run, would remove {len(season_files)} episode files in {season.path} with Sonarr")
-            return False
+            log.info(f"Sonarr can remove {len(season_files)} episode files in {season.path}")
+            return True
 
         if not s.delete_season(series, season.season_number, season_files):
             return False

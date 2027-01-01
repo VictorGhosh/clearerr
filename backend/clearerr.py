@@ -197,6 +197,11 @@ class Actions:
         selected = []
         sum_selected = 0
         for media in combined_lib:
+            # only count what can really be removed or the target is never reached
+            if not pl.remove_media(media, dry_run=True):
+                log.warning(f"{media.title} can not be removed by Sonarr or Radarr, trying the next one")
+                continue
+
             selected.append(media)
             sum_selected += media.size
 
@@ -213,8 +218,6 @@ class Actions:
     @staticmethod
     def removal_and_validation(pl: Library, selected: list, rules: SimpleNamespace) -> None:
         if rules.goal.dry_run:
-            for media in selected:
-                pl.remove_media(media, dry_run=True)
             log.info(f"Dry run is enabled, stopping here") 
             sys.exit(0)
 
