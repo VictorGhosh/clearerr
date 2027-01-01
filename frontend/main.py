@@ -193,6 +193,9 @@ def stats(request: Request):
 
 @app.get("/metrics")
 def metrics():
+    if not has_library():
+        raise HTTPException(status_code=503, detail="No library yet")
+
     conn = get_db()
     data = get_metrics(conn)
     conn.close()
