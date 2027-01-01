@@ -41,7 +41,7 @@ class Prometheus_API:
     def get_history(self, query, days) -> dict:
         '''Values of one stat by their timestamp, oldest first. Empty if there are none'''
         now = int(time.time())
-        params = {'query': query, 'start': now - days * 24 * 3600, 'end': now, 'step': '10m'}
+        params = {'query': query, 'start': now - days * 24 * 3600, 'end': now, 'step': '5m'}
         result = self._get_resp("/query_range", params=params)
         if not result:
             return {}

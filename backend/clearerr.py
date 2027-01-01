@@ -296,7 +296,7 @@ class Actions:
 
             # replace it in one step, the page could be loading it right now
             path = os.path.join(config._GRAPHS_PATH, f"{name}.png")
-            draw_graph(f"{path}.tmp", name.replace("_", " ").title(), data, GRAPH_DAYS, stacked=name != "free_space")
+            draw_graph(f"{path}.tmp", name.replace("_", " ").title(), data, stacked=name != "free_space")
             os.replace(f"{path}.tmp", path)
         log.info("Finished updating graphs")
 
