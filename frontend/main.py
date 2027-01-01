@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.templating import Jinja2Templates
 import sqlite3
+import yaml
 import os
 import time
 from pathlib import Path
@@ -65,7 +66,7 @@ def obfuscate_email(email: str) -> str:
     return local[:3] + "*" * (min(len(local) - 5, 5)) + local[-2:]
 
 @app.get("/")
-def index(request: Request):
+def index(request: Request, section: str = ""):
     conn = get_db()
     media = conn.execute("""
         SELECT m.*, e.exempted_at, e.exempted_by, r.queued_at, r.queued_by
@@ -76,7 +77,7 @@ def index(request: Request):
     """).fetchall()
     seasons = get_seasons(conn)
     conn.close()
-    return templates.TemplateResponse(request=request, name="index.html", context={"media": media, "seasons": seasons})
+    return templates.TemplateResponse(request=request, name="index.html", context={"media": media, "seasons": seasons, "section": section})
 
 @app.get("/stats")
 def stats(request: Request):
@@ -105,8 +106,27 @@ def stats(request: Request):
         "removals": removals,
     })
 
+@app.get("/settings/rules")
+def settings_rules(request: Request):
+    with open(config._RULES_PATH) as f:
+        rules = yaml.safe_load(f)
+    return templates.TemplateResponse(request=request, name="settings_rules.html", context={"rules": rules})
+
+@app.get("/settings/connections")
+def settings_connections(request: Request):
+    # NOTE: there is no admin login yet so never send the keys to the page, only if they are set
+    connections = [
+        {"name": "Plex", "url": config.PLEX_URL, "has_key": bool(config.PLEX_TOKEN)},
+        {"name": "Tautulli", "url": config.TAUTULLI_URL, "has_key": bool(config.TAUTULLI_KEY)},
+        {"name": "Sonarr", "url": config.SONARR_URL, "has_key": bool(config.SONARR_KEY)},
+        {"name": "Radarr", "url": config.RADARR_URL, "has_key": bool(config.RADARR_KEY)},
+        {"name": "Seerr", "url": config.SEERR_URL, "has_key": bool(config.SEERR_KEY)},
+        {"name": "TMDB", "url": "https://api.themoviedb.org", "has_key": bool(config.TMDB_TOKEN)},
+    ]
+    return templates.TemplateResponse(request=request, name="settings_connections.html", context={"connections": connections})
+
 @app.get("/search")
-def search(request: Request, q: str = "", sort: str = "title"):
+def search(request: Request, q: str = "", sort: str = "title", section: str = ""):
     conn = get_db()
     order = "title" if sort == "title" else "deletion_score ASC"
     media = conn.execute(f"""
@@ -119,7 +139,7 @@ def search(request: Request, q: str = "", sort: str = "title"):
     """, (f"%{q}%",)).fetchall()
     seasons = get_seasons(conn)
     conn.close()
-    return templates.TemplateResponse(request=request, name="partials/media_grid.html", context={"media": media, "seasons": seasons})
+    return templates.TemplateResponse(request=request, name="partials/media_grid.html", context={"media": media, "seasons": seasons, "section": section})
 
 @app.get("/exempt/confirm/{rating_key}")
 def exempt_confirm(request: Request, rating_key: str):

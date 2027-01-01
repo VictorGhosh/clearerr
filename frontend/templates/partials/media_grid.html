@@ -1,110 +1,77 @@
-<div class="collapse collapse-arrow bg-base-100 shadow mb-6">
-    <input type="checkbox" checked />
-    <div class="collapse-title text-xl font-bold">Movies</div>
-    <div class="collapse-content">
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pt-4">
-            {% for item in media if item.media_type == 'movie' %}
-            <div class="card bg-base-200 shadow">
-                <figure>
-                    {% if item.poster_url %}
-                    <img src="{{ item.poster_url }}" />
-                    {% else %}
-                    <div class="aspect-[2/3] w-full bg-base-300"></div>
-                    {% endif %}
-                </figure>
-                <div class="card-body p-3 items-center text-center">
-                    <h2 class="card-title text-sm">{{ item.title }}</h2>
-                    {% if item.exempted_at %}
-                    <span class="text-xs text-base-content/50">Exempt by {{ item.exempted_by }} since {{ item.exempted_at | datetimeformat }}</span>
-                    {% endif %}
-                    {% if item.queued_at %}
-                    <span class="text-xs text-error">Removal requested by {{ item.queued_by }} on {{ item.queued_at | datetimeformat }}</span>
-                    {% endif %}
-                    <div class="flex justify-between mt-2 w-full">
-                        {% if item.queued_at %}
-                            <a href="/remove/confirm/{{ item.rating_key }}" class="btn btn-sm btn-warning">Cancel Remove</a>
-                        {% elif not item.exempted_at %}
-                            <a href="/remove/confirm/{{ item.rating_key }}" class="btn btn-sm btn-error">Remove</a>
-                        {% endif %}
-                        {% if not item.queued_at %}
-                            <a href="/exempt/confirm/{{ item.rating_key }}" class="btn btn-sm btn-success ml-auto">
-                                {% if item.exempted_at %}Unexempt{% else %}Exempt{% endif %}
-                            </a>
-                        {% endif %}
-                    </div>
-                </div>
+{% for media_type, label in [('movie', 'Movies'), ('show', 'TV Shows')] if not section or section == media_type %}
+{% set items = media | selectattr('media_type', 'equalto', media_type) | list %}
+<details open class="mb-8">
+    <summary class="cursor-pointer text-xl border-b border-base-300 pb-2 mb-4">
+        {{ label }} <span class="text-sm text-base-content/50">{{ items | length }}</span>
+    </summary>
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4 items-start">
+        {% for item in items %}
+        <div class="bg-base-100 shadow-md">
+            {% if item.poster_url %}
+            <img src="{{ item.poster_url }}" loading="lazy" class="aspect-[2/3] w-full object-cover" />
+            {% else %}
+            <div class="aspect-[2/3] w-full bg-base-300 flex items-center justify-center text-4xl text-base-content/30">
+                <i class="fa-solid {% if media_type == 'movie' %}fa-film{% else %}fa-tv{% endif %}"></i>
             </div>
-            {% endfor %}
-        </div>
-    </div>
-</div>
-
-<div class="collapse collapse-arrow bg-base-100 shadow mb-6">
-    <input type="checkbox" checked />
-    <div class="collapse-title text-xl font-bold">TV Shows</div>
-    <div class="collapse-content">
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pt-4">
-            {% for item in media if item.media_type == 'show' %}
-            <div class="card bg-base-200 shadow">
-                <figure>
-                    {% if item.poster_url %}
-                    <img src="{{ item.poster_url }}" />
-                    {% else %}
-                    <div class="aspect-[2/3] w-full bg-base-300"></div>
-                    {% endif %}
-                </figure>
-                <div class="card-body p-3 items-center text-center">
-                    <h2 class="card-title text-sm">{{ item.title }}</h2>
-                    {% if item.exempted_at %}
-                    <span class="text-xs text-base-content/50">Exempt by {{ item.exempted_by }} since {{ item.exempted_at | datetimeformat }}</span>
-                    {% endif %}
+            {% endif %}
+            <div class="h-1.5 {% if item.queued_at %}bg-error{% elif item.exempted_at %}bg-success{% else %}bg-primary{% endif %}"></div>
+            <div class="p-2 text-center">
+                <h2 class="text-sm truncate" title="{{ item.title }}">{{ item.title }}</h2>
+                <p class="text-xs text-base-content/50">{{ item.size | humansize or 'Unknown size' }}</p>
+                {% if item.exempted_at %}
+                <p class="text-xs text-success mt-1">Exempt by {{ item.exempted_by }} since {{ item.exempted_at | datetimeformat }}</p>
+                {% endif %}
+                {% if item.queued_at %}
+                <p class="text-xs text-error mt-1">Removal requested by {{ item.queued_by }} on {{ item.queued_at | datetimeformat }}</p>
+                {% endif %}
+                <div class="flex gap-1 mt-2">
                     {% if item.queued_at %}
-                    <span class="text-xs text-error">Removal requested by {{ item.queued_by }} on {{ item.queued_at | datetimeformat }}</span>
+                        <a href="/remove/confirm/{{ item.rating_key }}" class="btn btn-sm btn-warning flex-1 px-1">Cancel Remove</a>
+                    {% elif not item.exempted_at %}
+                        <a href="/remove/confirm/{{ item.rating_key }}" class="btn btn-sm flex-1 px-1 hover:btn-error">Remove</a>
                     {% endif %}
-                    <div class="flex justify-between mt-2 w-full">
-                        {% if item.queued_at %}
-                            <a href="/remove/confirm/{{ item.rating_key }}" class="btn btn-sm btn-warning">Cancel Remove</a>
-                        {% elif not item.exempted_at %}
-                            <a href="/remove/confirm/{{ item.rating_key }}" class="btn btn-sm btn-error">Remove</a>
+                    {% if not item.queued_at %}
+                        <a href="/exempt/confirm/{{ item.rating_key }}" class="btn btn-sm flex-1 px-1 hover:btn-success">
+                            {% if item.exempted_at %}Unexempt{% else %}Exempt{% endif %}
+                        </a>
+                    {% endif %}
+                </div>
+                {% if media_type == 'show' %}
+                <details class="mt-2 text-left">
+                    <summary class="text-xs cursor-pointer">Seasons</summary>
+                    {% for season in seasons.get(item.rating_key, []) %}
+                    <div class="border-t border-base-300 mt-2 pt-2 text-xs">
+                        <div class="flex justify-between gap-1">
+                            <span>{{ season.title | replace(item.title ~ ' - ', '') }}</span>
+                            {% if season.size %}<span class="text-base-content/50">{{ season.size | humansize }}</span>{% endif %}
+                        </div>
+                        {% if season.exempted_at %}
+                        <p class="text-success mt-1">Exempt by {{ season.exempted_by }} since {{ season.exempted_at | datetimeformat }}</p>
                         {% endif %}
-                        {% if not item.queued_at %}
-                            <a href="/exempt/confirm/{{ item.rating_key }}" class="btn btn-sm btn-success ml-auto">
-                                {% if item.exempted_at %}Unexempt{% else %}Exempt{% endif %}
-                            </a>
+                        {% if season.queued_at %}
+                        <p class="text-error mt-1">Removal requested by {{ season.queued_by }} on {{ season.queued_at | datetimeformat }}</p>
                         {% endif %}
-                    </div>
-                    <details class="w-full mt-2 text-left">
-                        <summary class="text-sm cursor-pointer">Seasons</summary>
-                        {% for season in seasons.get(item.rating_key, []) %}
-                        <div class="flex flex-wrap items-center gap-1 mt-2">
-                            <span class="text-xs">
-                                {{ season.title | replace(item.title ~ ' - ', '') }}
-                                {% if season.size %}({{ season.size | humansize }}){% endif %}
-                            </span>
-                            <div class="flex gap-1 ml-auto">
-                                {% if season.queued_at %}
-                                    <a href="/remove/confirm/{{ season.rating_key }}" class="btn btn-xs btn-warning">Cancel Remove</a>
-                                {% elif not season.exempted_at and not item.queued_at %}
-                                    <a href="/remove/confirm/{{ season.rating_key }}" class="btn btn-xs btn-error">Remove</a>
-                                {% endif %}
-                                {% if season.exempted_at or not (season.queued_at or item.exempted_at) %}
-                                    <a href="/exempt/confirm/{{ season.rating_key }}" class="btn btn-xs btn-success">
-                                        {% if season.exempted_at %}Unexempt{% else %}Exempt{% endif %}
-                                    </a>
-                                {% endif %}
-                            </div>
-                            {% if season.exempted_at %}
-                            <span class="text-xs text-base-content/50 w-full">Exempt by {{ season.exempted_by }} since {{ season.exempted_at | datetimeformat }}</span>
-                            {% endif %}
+                        <div class="flex gap-1 mt-1">
                             {% if season.queued_at %}
-                            <span class="text-xs text-error w-full">Removal requested by {{ season.queued_by }} on {{ season.queued_at | datetimeformat }}</span>
+                                <a href="/remove/confirm/{{ season.rating_key }}" class="btn btn-xs btn-warning flex-1 px-1">Cancel Remove</a>
+                            {% elif not season.exempted_at and not item.queued_at %}
+                                <a href="/remove/confirm/{{ season.rating_key }}" class="btn btn-xs flex-1 px-1 hover:btn-error">Remove</a>
+                            {% endif %}
+                            {% if season.exempted_at or not (season.queued_at or item.exempted_at) %}
+                                <a href="/exempt/confirm/{{ season.rating_key }}" class="btn btn-xs flex-1 px-1 hover:btn-success">
+                                    {% if season.exempted_at %}Unexempt{% else %}Exempt{% endif %}
+                                </a>
                             {% endif %}
                         </div>
-                        {% endfor %}
-                    </details>
-                </div>
+                    </div>
+                    {% endfor %}
+                </details>
+                {% endif %}
             </div>
-            {% endfor %}  
         </div>
+        {% else %}
+        <p class="col-span-full text-base-content/50">Nothing found</p>
+        {% endfor %}
     </div>
-</div>
+</details>
+{% endfor %}

@@ -1,35 +1,35 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Clearerr</title>
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@4/dist/full.css" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/htmx.org"></script>
-</head>
-<body class="p-8 bg-base-200">
-    <div class="flex items-center gap-4 mb-6">
-        <h1 class="text-3xl font-bold">Media Library</h1>
-        <a href="/stats" class="link ml-auto">Stats</a>
-    </div>
-    <div class="flex gap-4 mb-6">
-        <input type="text" placeholder="Search..." 
-            class="input input-bordered flex-1"
-            hx-get="/search"
-            hx-trigger="keyup changed delay:300ms"
-            hx-target="#media-grid"
-            hx-include="#sort-select"
-            name="q">
-        <select id="sort-select" name="sort" class="select select-bordered"
-            hx-get="/search"
-            hx-trigger="change"
-            hx-target="#media-grid"
-            hx-include="input[name='q']">
-            <option value="title">Sort by: Title</option>
-            <option value="deletion_score">Sort by: Likelihood of Removal</option>
-        </select>
-    </div>
-    <div id="media-grid">
-        {% include "partials/media_grid.html" %}
-    </div>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block header %}
+<input type="hidden" id="section" name="section" value="{{ section }}">
+<label class="flex items-center gap-2 flex-1 max-w-sm border-b border-base-content/30 focus-within:border-primary">
+    <i class="fa-solid fa-magnifying-glass text-sm"></i>
+    <input type="text" placeholder="Search"
+        class="bg-transparent outline-none py-1 w-full"
+        hx-get="/search"
+        hx-trigger="keyup changed delay:300ms"
+        hx-target="#media-grid"
+        hx-include="#sort-select, #section"
+        name="q">
+</label>
+{% endblock %}
+
+{% block toolbar %}
+<div class="h-12 px-4 lg:px-6 bg-base-100/50 flex items-center justify-end gap-2">
+    <i class="fa-solid fa-arrow-down-wide-short"></i>
+    <select id="sort-select" name="sort" class="select select-sm bg-transparent"
+        hx-get="/search"
+        hx-trigger="change"
+        hx-target="#media-grid"
+        hx-include="input[name='q'], #section">
+        <option value="title">Title</option>
+        <option value="deletion_score">Likelihood of Removal</option>
+    </select>
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="media-grid">
+    {% include "partials/media_grid.html" %}
+</div>
+{% endblock %}

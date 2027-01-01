@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% set title = "Connections" %}
+
+{% block content %}
+<h2 class="text-xl border-b border-base-300 pb-2 mb-4">API Connections</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    {% for connection in connections %}
+    <div class="bg-base-100 shadow-md p-4">
+        <h3 class="text-lg mb-2">{{ connection.name }}</h3>
+        <p class="text-sm text-base-content/70 break-all">{{ connection.url or 'No URL set' }}</p>
+        <p class="text-sm mt-1 {% if connection.has_key %}text-success{% else %}text-error{% endif %}">
+            {% if connection.has_key %}API key set{% else %}No API key set{% endif %}
+        </p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
