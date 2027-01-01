@@ -26,8 +26,9 @@ MAIN_PROCESS_PID=$!
 
 # cron sucks
 printenv | grep -v "no_proxy" > /etc/environment
-echo "${BACKEND_CRON:-0 0 * * *} cd /app && $(which python3) -m backend.clearerr > /proc/1/fd/1 2>&1" | crontab -
-service cron start
+python3 -c "from backend.util.run_util import update_cron; update_cron()"
+# not with service, that drops TZ and runs the schedule in UTC
+cron
 
 # watch main most likely to fail
 wait $MAIN_PROCESS_PID

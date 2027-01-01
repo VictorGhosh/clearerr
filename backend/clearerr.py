@@ -17,6 +17,7 @@ from settings.config import config
 from .util.db_util import DB_Handler
 from .util.graph_util import draw_graph
 from .util.log_util import setup_logging
+from .util.run_util import lock_run, save_last_run
 setup_logging(config)
 log = logging.getLogger(__name__)
 removals_log = logging.getLogger("removals")
@@ -327,8 +328,19 @@ def main():
     Actions.process_storage_results(s)
 
 if __name__ == "__main__":
+    lock = lock_run()
+    if not lock:
+        log.warning("Another run is still in progress, skipping this one")
+        sys.exit(0)
+
+    started_at = time()
+    failed = False
     try:
         main()
+    except Exception:
+        log.exception("Run failed")
+        failed = True
     finally:
         # main stops early when there is nothing to remove or in a dry run
+        save_last_run(started_at, failed)
         Actions.update_graphs()

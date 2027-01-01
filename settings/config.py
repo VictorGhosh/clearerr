@@ -6,11 +6,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 class Config:
 
-    # RUN_FREQUENCY defaults to every 12 hours but can be set in the template
-
     # App
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper() # INFO DEBUG
     LOG_SIZE_MB = int(os.environ.get("LOG_SIZE_MB", "5"))
+
+    # Schedule. cron is only used until one is saved on the runs page
+    BACKEND_CRON = os.environ.get("BACKEND_CRON") or "0 0 * * *"
+    RUN_EVERY_HOURS = None
+    RUN_START = "00:00"
     
     # Internal APIs. only used until they are saved on the connections page
     PLEX_URL = os.environ.get("PLEX_URL") # "http://x.x.x.x:32400"
@@ -56,6 +59,9 @@ class Config:
     _LOG_PATH = os.environ.get("_LOG_PATH", str(BASE_DIR / "logs" / "clearerr.log"))
     _DB_PATH = os.environ.get("_DB_PATH", str(BASE_DIR / "db" / "clearerr.db"))
     _CONNECTIONS_PATH = os.environ.get("_CONNECTIONS_PATH", str(BASE_DIR / "db" / "connections.json"))
+    _SCHEDULE_PATH = os.environ.get("_SCHEDULE_PATH", str(BASE_DIR / "db" / "schedule.json"))
+    _LAST_RUN_PATH = os.environ.get("_LAST_RUN_PATH", str(BASE_DIR / "db" / "last_run.json"))
+    _LOCK_PATH = os.environ.get("_LOCK_PATH", "/tmp/clearerr.lock")
     _GRAPHS_PATH = os.environ.get("_GRAPHS_PATH", str(BASE_DIR / "db" / "graphs"))
     _RULES_PATH = os.environ.get("_RULES_PATH", str(BASE_DIR / "settings" / "rules.yaml"))
     _PATH_TO_MEDIA = os.environ.get("_PATH_TO_MEDIA", "/media") # map /media
@@ -71,12 +77,19 @@ class Config:
         "PROMETHEUS_URL",
     ]
 
+    # Everything that is saved on the runs page
+    SCHEDULE = ["RUN_EVERY_HOURS", "RUN_START"]
+
     def __init__(self):
-        if not os.path.exists(self._CONNECTIONS_PATH):
+        self._load(self._CONNECTIONS_PATH, self.CONNECTIONS)
+        self._load(self._SCHEDULE_PATH, self.SCHEDULE)
+
+    def _load(self, path: str, names: list) -> None:
+        if not os.path.exists(path):
             return
-        with open(self._CONNECTIONS_PATH) as f:
+        with open(path) as f:
             saved = json.load(f)
-        for name in self.CONNECTIONS:
+        for name in names:
             if saved.get(name):
                 setattr(self, name, saved[name])
 
@@ -94,5 +107,11 @@ class Config:
 
         for name, value in changes.items():
             setattr(self, name, value)
+
+    def save_schedule(self, every_hours: int, start: str) -> None:
+        self.RUN_EVERY_HOURS = every_hours
+        self.RUN_START = start
+        with open(self._SCHEDULE_PATH, "w") as f:
+            json.dump({name: getattr(self, name) for name in self.SCHEDULE}, f, indent=4)
 
 config = Config()

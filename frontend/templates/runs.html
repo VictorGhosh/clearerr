@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% set title = "Runs" %}
+
+{% block content %}
+<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Run</h2>
+<p class="text-sm text-base-content/70 mb-4">A run updates the library and removes media if more free space is needed.</p>
+<div id="status" class="max-w-3xl mb-8" hx-get="/runs/status" hx-trigger="load, every 5s"></div>
+
+<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Schedule</h2>
+<form class="flex flex-wrap items-end gap-4"
+    hx-post="/runs/schedule"
+    hx-target="#status"
+    hx-on::before-request="this.querySelector('.result').textContent = ''"
+    hx-on::after-request="this.querySelector('.result').textContent = event.detail.successful ? 'Saved' : 'Failed, reload the page and try again'">
+    <label class="text-sm text-base-content/70">Run every
+        <select name="every_hours" class="select select-sm select-bordered block mt-1 text-base-content">
+            {% for hours in hour_options %}
+            <option value="{{ hours }}" {% if hours == (config.RUN_EVERY_HOURS or 24) %}selected{% endif %}>{{ 'Day' if hours == 24 else 'Hour' if hours == 1 else hours ~ ' hours' }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label class="text-sm text-base-content/70">Starting at
+        <input type="time" name="start" value="{{ config.RUN_START }}" required class="input input-sm input-bordered block mt-1 text-base-content">
+    </label>
+    <button type="submit" class="btn btn-sm btn-success">Save</button>
+    <span class="result text-sm leading-8"></span>
+</form>
+<p class="text-sm text-base-content/50 mt-4">Server time is {{ now.strftime('%I:%M %p') }}</p>
+{% endblock %}

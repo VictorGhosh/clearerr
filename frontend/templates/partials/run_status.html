@@ -1,0 +1,24 @@
+<dl class="mb-4">
+    <div class="flex justify-between gap-4 py-2 border-b border-base-300">
+        <dt>Dry run</dt>
+        <dd>{% if dry_run %}<span class="text-success">On, nothing is removed</span>{% else %}<span class="text-error">Off, media is really removed</span>{% endif %}</dd>
+    </div>
+    <div class="flex justify-between gap-4 py-2 border-b border-base-300">
+        <dt>Last run</dt>
+        <dd class="text-base-content/70">{% if last_run %}{{ last_run.started_at | runtime }}{% if last_run.failed %} <span class="text-error">Failed, see the logs</span>{% endif %}{% else %}Unknown{% endif %}</dd>
+    </div>
+    <div class="flex justify-between gap-4 py-2 border-b border-base-300">
+        <dt>Next run</dt>
+        <dd class="text-base-content/70">{% if next_run %}{{ next_run.timestamp() | runtime }}{% else %}Cron {{ cron }} from the template{% endif %}</dd>
+    </div>
+</dl>
+{% if running %}
+<button class="btn btn-sm" disabled><span class="loading loading-spinner loading-xs"></span>Running</button>
+{% else %}
+<form hx-post="/runs/start" hx-target="#status"
+    hx-confirm="{{ 'Start a run now? Dry run is on, nothing will be removed.' if dry_run else 'Start a run now? Dry run is OFF, this can permanently delete media from your server.' }}">
+    <input type="hidden" name="dry_run" value="{{ dry_run | lower }}">
+    <button type="submit" class="btn btn-sm {{ 'btn-primary' if dry_run else 'btn-error' }}">Run now</button>
+</form>
+{% endif %}
+{% if error %}<p class="text-error text-sm mt-2">{{ error }}</p>{% endif %}

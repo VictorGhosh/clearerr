@@ -8,7 +8,7 @@ import os
 import time
 from ipaddress import ip_address, ip_network
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, time as dt_time
 from typing import Literal
 
 from backend.api.cloudflare_api import Cloudflare_API
@@ -22,10 +22,12 @@ from backend.api.tautulli_api import Tautulli_API
 from backend.api.tmdb_api import Tmdb_API
 from backend.util.log_util import read_log
 from backend.util.metrics_util import get_metrics
+from backend.util.run_util import get_last_run, get_next_run, is_running, start_run, update_cron
 from settings.config import config
 
 BASE_DIR = Path(__file__).resolve().parent
 LOGS_PER_PAGE = 100
+RUN_EVERY_HOURS = [1, 2, 3, 4, 6, 8, 12, 24] # has to fit in a day
 
 app = FastAPI()
 cloudflare = Cloudflare_API()
@@ -49,7 +51,11 @@ templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 def datetimeformat(value):
     return datetime.fromtimestamp(value).strftime("%m-%d-%y")
 
+def runtime(value):
+    return datetime.fromtimestamp(value).strftime("%m-%d-%y %I:%M %p")
+
 templates.env.filters["datetimeformat"] = datetimeformat
+templates.env.filters["runtime"] = runtime
 templates.env.filters["humansize"] = human_size
 
 def is_local_admin(request: Request) -> bool:
@@ -200,6 +206,49 @@ def metrics():
     data = get_metrics(conn)
     conn.close()
     return Response(data, media_type="text/plain; version=0.0.4")
+
+def is_dry_run() -> bool:
+    with open(config._RULES_PATH) as f:
+        return yaml.safe_load(f)["goal"]["dry_run"]
+
+def run_status(request: Request, running: bool, error: str | None = None):
+    return templates.TemplateResponse(request=request, name="partials/run_status.html", context={
+        "running": running,
+        "error": error,
+        "dry_run": is_dry_run(),
+        "last_run": get_last_run(),
+        "next_run": get_next_run(),
+        "cron": config.BACKEND_CRON,
+    })
+
+@app.get("/runs", dependencies=[Depends(require_admin)])
+def runs(request: Request):
+    return templates.TemplateResponse(request=request, name="runs.html", context={
+        "config": config,
+        "hour_options": RUN_EVERY_HOURS,
+        "now": datetime.now(),
+    })
+
+@app.get("/runs/status", dependencies=[Depends(require_admin)])
+def runs_status(request: Request):
+    return run_status(request, is_running())
+
+@app.post("/runs/start", dependencies=[Depends(require_admin), Depends(require_htmx)])
+def runs_start(request: Request, dry_run: bool = Form()):
+    # rules.yaml could have changed after the admin confirmed
+    if dry_run != is_dry_run():
+        return run_status(request, is_running(), "Dry run was just changed, nothing was started")
+    if not is_running():
+        start_run()
+    return run_status(request, True)
+
+@app.post("/runs/schedule", dependencies=[Depends(require_admin), Depends(require_htmx)])
+def runs_schedule(request: Request, every_hours: int = Form(), start: dt_time = Form()):
+    if every_hours not in RUN_EVERY_HOURS:
+        raise HTTPException(status_code=422, detail="Has to fit in a day")
+    config.save_schedule(every_hours, start.strftime("%H:%M"))
+    update_cron()
+    return run_status(request, is_running())
 
 @app.get("/settings/rules")
 def settings_rules(request: Request):
