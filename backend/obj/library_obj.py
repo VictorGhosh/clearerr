@@ -353,15 +353,16 @@ class Library():
                 if value and span > 0:
                     media.deletion_score += ((value - min_val) / span) * weight
         
-        # multiplying moves to top of list but keeps order
+        # shifting by more than the full score range moves to top or bottom of list but keeps order
+        shift = sum(abs(item['weight']) for item in ordering) + 1
         for media in all_media:
             if media.removal_exempt and media.removal_scheduled > -1:
                 log.error(f"Media marked both exempt and scheduled for removal: {media.title}")
                 raise ValueError
             if media.removal_scheduled > -1:
-                media.deletion_score *= -10
+                media.deletion_score -= shift
             if media.removal_exempt:
-                media.deletion_score *= 10
+                media.deletion_score += shift
 
     def jellyfin_ids_to_pl(self, other):
         '''Takes a jellyfin library and addes the jellyfin ids to this library'''
