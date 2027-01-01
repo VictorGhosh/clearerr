@@ -32,6 +32,9 @@ class Config:
     RADARR_URL = os.environ.get("RADARR_URL") # "http://x.x.x.x:7878"
     RADARR_KEY = os.environ.get("RADARR_KEY")
 
+    PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL") # "http://x.x.x.x:9090"
+
+    # no longer in use, only here for grafana_api.py
     GRAFANA_URL = os.environ.get("GRAFANA_URL") # "http://x.x.x.x:3000"
     GRAFANA_TOKEN = os.environ.get("GRAFANA_TOKEN")
 
@@ -65,7 +68,7 @@ class Config:
         "RADARR_URL", "RADARR_KEY",
         "SEERR_URL", "SEERR_KEY",
         "TMDB_TOKEN",
-        "GRAFANA_URL", "GRAFANA_TOKEN",
+        "PROMETHEUS_URL",
     ]
 
     def __init__(self):

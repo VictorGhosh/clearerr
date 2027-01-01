@@ -4,6 +4,8 @@ from backend.util.request_util import test_request
 import logging
 log = logging.getLogger(__name__)
 
+# NOTE: This file is no longer in use. The graphs are drawn in graph_util.py with data from Prometheus now
+
 # graphs on the stats page and their panel id in grafana/clearerr.json
 GRAPHS = {
     "free_space": 1,

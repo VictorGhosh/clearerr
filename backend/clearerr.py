@@ -6,8 +6,8 @@ import yaml
 from time import sleep, time
 from types import SimpleNamespace
 
-from .api.grafana_api import Grafana_API, GRAPHS
 from .api.os_storage import OS_Storage, human_size  # TODO: this should be in storage_obj
+from .api.prometheus_api import Prometheus_API
 
 from .obj.library_obj import Library
 from .obj.storage_obj import Storage
@@ -15,6 +15,7 @@ from .obj.storage_obj import Storage
 from settings.config import config
 
 from .util.db_util import DB_Handler
+from .util.graph_util import draw_graph
 from .util.log_util import setup_logging
 setup_logging(config)
 log = logging.getLogger(__name__)
@@ -22,6 +23,23 @@ removals_log = logging.getLogger("removals")
 exemptions_log = logging.getLogger("exemptions")
 
 log.info("Required pyhton libraries loaded")
+
+GRAPH_DAYS = 30
+# label, color and prometheus query of each line
+GRAPHS = {
+    "free_space": [
+        ("Free", "#338ced", 'clearerr_disk_free_bytes{job="clearerr"}'),
+        ("Target", "#9c9c9c", 'clearerr_target_free_bytes{job="clearerr"}'),
+    ],
+    "library_size": [
+        ("Movies", "#338ced", 'clearerr_library_size_bytes{job="clearerr", type="movie"}'),
+        ("Shows", "#e76624", 'clearerr_library_size_bytes{job="clearerr", type="show"}'),
+    ],
+    "total_removed": [
+        ("Cleanup", "#00a888", 'clearerr_removed_bytes{job="clearerr", trigger="storage_cleanup"}'),
+        ("Scheduled", "#d28e05", 'clearerr_removed_bytes{job="clearerr", trigger="scheduled"}'),
+    ],
+}
 
 class Actions:
     @staticmethod
@@ -256,29 +274,28 @@ class Actions:
 
     @staticmethod
     def update_graphs() -> None:
-        """Save the Grafana graphs for the stats page. If one fails the last one that worked stays."""
-        if not config.GRAFANA_URL:
-            return
-
-        g = Grafana_API()
-        error = g.test_connection()
-        if error:
-            log.error(f"Graphs not updated, Grafana: {error}")
+        """Draw the graphs for the stats page. If Prometheus is down the old ones stay."""
+        if not config.PROMETHEUS_URL:
             return
 
         log.info("Waiting 30 seconds for Prometheus to get the new stats...")
         sleep(30)
 
         os.makedirs(config._GRAPHS_PATH, exist_ok=True)
-        for name, panel_id in GRAPHS.items():
-            graph = g.get_graph(panel_id)
-            if graph is None:
-                log.error(f"Failed to update graph: {name}")
+        p = Prometheus_API()
+        for name, lines in GRAPHS.items():
+            data = []
+            for label, color, query in lines:
+                values = p.get_history(query, GRAPH_DAYS)
+                if values:
+                    data.append((label, color, values))
+            if len(data) < len(lines):
+                log.error(f"Missing data from Prometheus, graph not updated: {name}")
                 continue
+
             # replace it in one step, the page could be loading it right now
             path = os.path.join(config._GRAPHS_PATH, f"{name}.png")
-            with open(f"{path}.tmp", "wb") as f:
-                f.write(graph)
+            draw_graph(f"{path}.tmp", name.replace("_", " ").title(), data, GRAPH_DAYS, stacked=name != "free_space")
             os.replace(f"{path}.tmp", path)
         log.info("Finished updating graphs")
 

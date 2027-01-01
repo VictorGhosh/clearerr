@@ -12,9 +12,9 @@ from datetime import datetime
 from typing import Literal
 
 from backend.api.cloudflare_api import Cloudflare_API
-from backend.api.grafana_api import Grafana_API, GRAPHS
 from backend.api.os_storage import human_size, OS_Storage
 from backend.api.plex_api import Plex_API
+from backend.api.prometheus_api import Prometheus_API
 from backend.api.radarr_api import Radarr_API
 from backend.api.seerr_api import Seerr_API
 from backend.api.sonarr_api import Sonarr_API
@@ -30,7 +30,7 @@ LOGS_PER_PAGE = 100
 app = FastAPI()
 cloudflare = Cloudflare_API()
 
-# made by the backend, the folder is missing until it has run with Grafana connected
+# made by the backend, the folder is missing until it has run with Prometheus connected
 app.mount("/graphs", StaticFiles(directory=config._GRAPHS_PATH, check_dir=False))
 
 # api class, then the names of its url and key in config. those also need to be in config.CONNECTIONS
@@ -41,7 +41,7 @@ CONNECTIONS = {
     "Radarr": (Radarr_API, "RADARR_URL", "RADARR_KEY"),
     "Seerr": (Seerr_API, "SEERR_URL", "SEERR_KEY"),
     "TMDB": (Tmdb_API, None, "TMDB_TOKEN"), # url never changes
-    "Grafana": (Grafana_API, "GRAFANA_URL", "GRAFANA_TOKEN"),
+    "Prometheus": (Prometheus_API, "PROMETHEUS_URL", None), # no login
 }
 
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
@@ -169,11 +169,9 @@ def stats(request: Request):
     ]
 
     graphs = []
-    for name in GRAPHS:
-        path = Path(config._GRAPHS_PATH) / f"{name}.png"
-        if path.exists():
-            # the time makes browsers get the new one after each run
-            graphs.append({"title": name.replace("_", " ").title(), "url": f"/graphs/{path.name}?v={int(path.stat().st_mtime)}"})
+    for path in sorted(Path(config._GRAPHS_PATH).glob("*.png")):
+        # the time makes browsers get the new one after each run
+        graphs.append({"title": path.stem.replace("_", " ").title(), "url": f"/graphs/{path.name}?v={int(path.stat().st_mtime)}"})
 
     return templates.TemplateResponse(request=request, name="stats.html", context={
         "stat_tiles": stat_tiles,
@@ -203,7 +201,8 @@ def settings_connections(request: Request):
             "name": name,
             "has_url": url_setting is not None,
             "url": getattr(config, url_setting) if url_setting else None,
-            "has_key": bool(getattr(config, key_setting)),
+            "needs_key": key_setting is not None,
+            "has_key": bool(key_setting and getattr(config, key_setting)),
         })
     return templates.TemplateResponse(request=request, name="settings_connections.html", context={"connections": connections})
 
@@ -215,20 +214,25 @@ def connection_submit(request: Request, name: str, action: str = Form(), url: st
     api, url_setting, key_setting = CONNECTIONS[name]
 
     # the page does not know the key, empty means it was not changed
-    key = key.strip() or getattr(config, key_setting)
+    if key_setting:
+        key = key.strip() or getattr(config, key_setting)
     url = url.strip().rstrip("/")
 
     if url_setting and not url:
         error = "URL is missing"
-    elif not key:
+    elif key_setting and not key:
         error = "API key is missing"
+    elif not key_setting:
+        error = api(base_url=url).test_connection()
     elif url_setting:
         error = api(base_url=url, api_key=key).test_connection()
     else:
         error = api(api_key=key).test_connection()
 
     if action == "save" and not error:
-        changes = {key_setting: key}
+        changes = {}
+        if key_setting:
+            changes[key_setting] = key
         if url_setting:
             changes[url_setting] = url
         config.save_connections(changes)

@@ -24,6 +24,8 @@ def setup_logging(config):
     root_logger.addHandler(console_handler)
     logging.getLogger("urllib3").setLevel(logging.WARNING)
     logging.getLogger("requests").setLevel(logging.WARNING)
+    logging.getLogger("matplotlib").setLevel(logging.WARNING)
+    logging.getLogger("PIL").setLevel(logging.WARNING)
 
     # removals log
     removals_logger = logging.getLogger("removals")

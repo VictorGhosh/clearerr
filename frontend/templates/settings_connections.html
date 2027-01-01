@@ -18,11 +18,13 @@
                 class="input input-sm input-bordered w-full mt-1 text-base-content">
         </label>
         {% endif %}
+        {% if connection.needs_key %}
         <label class="text-sm text-base-content/70">API Key
             <input type="password" name="key" autocomplete="new-password"
                 placeholder="{{ 'Saved, only fill in to change it' if connection.has_key else 'Not set' }}"
                 class="input input-sm input-bordered w-full mt-1 text-base-content">
         </label>
+        {% endif %}
         <div class="flex items-center gap-2 mt-auto">
             <button type="submit" name="action" value="test" class="btn btn-sm">Test</button>
             <button type="submit" name="action" value="save" class="btn btn-sm btn-success">Save</button>

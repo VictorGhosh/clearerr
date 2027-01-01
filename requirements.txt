@@ -2,6 +2,7 @@ requests
 PyYAML
 PyJWT[crypto]
 prometheus_client
+matplotlib
 
 fastapi
 uvicorn
