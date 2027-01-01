@@ -50,8 +50,19 @@
         {{ nav_link('/settings/rules', 'fa-sliders', 'Removal Rules', request.url.path == '/settings/rules') }}
         {% if is_admin(request) %}
         {{ nav_link('/settings/connections', 'fa-plug', 'Connections', request.url.path == '/settings/connections') }}
+        <form method="post" action="/view-as-user">
+            <button class="flex items-center gap-3 px-5 py-3 border-l-4 border-transparent hover:text-primary">
+                <i class="fa-solid fa-eye w-5 text-center"></i>View as User
+            </button>
+        </form>
         {% endif %}
     </nav>
+
+    {% if has_admin_login(request) and not is_admin(request) %}
+    <form method="post" action="/view-as-user" class="fixed bottom-4 right-4 z-30">
+        <button class="btn btn-warning shadow-md"><i class="fa-solid fa-eye-slash"></i>Back to admin</button>
+    </form>
+    {% endif %}
 
     <main class="pt-14 lg:pl-52">
         {% block toolbar %}{% endblock %}

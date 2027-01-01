@@ -54,9 +54,14 @@ def get_email(request: Request) -> str | None:
     # NOTE: Cf-Access-Authenticated-User-Email can be faked by anyone who skips cloudflare, the token can not
     return cloudflare.get_email(request.headers.get("Cf-Access-Jwt-Assertion"))
 
-def is_admin(request: Request) -> bool:
+def has_admin_login(request: Request) -> bool:
+    '''only for the view as user switch, everything else should use is_admin'''
     email = get_email(request)
     return bool(email) and email.lower() == config.ADMIN_EMAIL.strip().lower()
+
+def is_admin(request: Request) -> bool:
+    # the cookie can only take admin away, never give it
+    return has_admin_login(request) and "view_as_user" not in request.cookies
 
 def require_admin(request: Request):
     if not is_admin(request):
@@ -68,6 +73,7 @@ def require_htmx(request: Request):
         raise HTTPException(status_code=403, detail="Only works from the Clearerr page")
 
 templates.env.globals["is_admin"] = is_admin
+templates.env.globals["has_admin_login"] = has_admin_login
 
 def get_db():
     conn = sqlite3.connect(config._DB_PATH)
@@ -203,6 +209,18 @@ def connection_submit(request: Request, name: str, action: str = Form(), url: st
         config.save_connections(changes)
 
     return templates.TemplateResponse(request=request, name="partials/connection_result.html", context={"error": error, "action": action})
+
+@app.post("/view-as-user")
+def view_as_user(request: Request):
+    '''switch between the admin and user view'''
+    if not has_admin_login(request):
+        raise HTTPException(status_code=403, detail="Admin only")
+    resp = RedirectResponse(url="/", status_code=303)
+    if "view_as_user" in request.cookies:
+        resp.delete_cookie("view_as_user")
+    else:
+        resp.set_cookie("view_as_user", "1", httponly=True, samesite="lax") # gone when the browser closes
+    return resp
 
 @app.get("/search")
 def search(request: Request, q: str = "", sort: str = "title", section: str = ""):
