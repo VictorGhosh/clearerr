@@ -1,4 +1,5 @@
 import logging
+import re
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -37,3 +38,36 @@ def setup_logging(config):
     exemptions_handler.setFormatter(formatter)
     exemptions_logger.addHandler(exemptions_handler)
     exemptions_logger.propagate = False
+
+def hide_keys(text: str, config) -> str:
+    '''failed requests are logged with their full url, which can have an api key in it'''
+    text = re.sub(r"(token|api_?key)=[^&\s]+", r"\1=***", text, flags=re.IGNORECASE)
+    for name in dir(config):
+        if name.endswith(("_KEY", "_TOKEN")) and getattr(config, name):
+            text = text.replace(getattr(config, name), "***")
+    return text
+
+def read_log(config, name: str, level: str = "") -> list[dict]:
+    '''all entries of a log, newest first. name is clearerr, removals or exemptions'''
+    log_path = Path(config._LOG_PATH)
+    if name != "clearerr":
+        log_path = log_path.parent / f"{name}.log"
+
+    entries = []
+    # oldest file first, backupCount is 3
+    for suffix in [".3", ".2", ".1", ""]:
+        path = Path(f"{log_path}{suffix}")
+        if not path.exists():
+            continue
+        text = hide_keys(path.read_text(errors="replace"), config)
+        for line in text.split("\n"):
+            match = re.match(r"([A-Z]+) (\d\d-\d\d-\d\d \d\d:\d\d:\d\d): (.*)", line)
+            if match:
+                entries.append({"level": match[1], "time": match[2], "message": match[3], "details": []})
+            elif line and entries:
+                # traceback or library dump, belongs to the entry above
+                entries[-1]["details"].append(line)
+
+    if level:
+        entries = [e for e in entries if e["level"] == level]
+    return entries[::-1]

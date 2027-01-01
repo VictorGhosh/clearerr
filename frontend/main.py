@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request, Depends, Form, HTTPException
+from fastapi import FastAPI, Request, Depends, Form, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 import sqlite3
@@ -8,6 +8,7 @@ import time
 from ipaddress import ip_address, ip_network
 from pathlib import Path
 from datetime import datetime
+from typing import Literal
 
 from backend.api.cloudflare_api import Cloudflare_API
 from backend.api.os_storage import human_size, OS_Storage
@@ -17,9 +18,11 @@ from backend.api.seerr_api import Seerr_API
 from backend.api.sonarr_api import Sonarr_API
 from backend.api.tautulli_api import Tautulli_API
 from backend.api.tmdb_api import Tmdb_API
+from backend.util.log_util import read_log
 from settings.config import config
 
 BASE_DIR = Path(__file__).resolve().parent
+LOGS_PER_PAGE = 100
 
 app = FastAPI()
 cloudflare = Cloudflare_API()
@@ -209,6 +212,18 @@ def connection_submit(request: Request, name: str, action: str = Form(), url: st
         config.save_connections(changes)
 
     return templates.TemplateResponse(request=request, name="partials/connection_result.html", context={"error": error, "action": action})
+
+@app.get("/logs", dependencies=[Depends(require_admin)])
+def logs(request: Request, name: Literal["clearerr", "removals", "exemptions"] = "clearerr", level: str = "", page: int = Query(1, ge=1)):
+    entries = read_log(config, name, level)
+    start = (page - 1) * LOGS_PER_PAGE
+    return templates.TemplateResponse(request=request, name="logs.html", context={
+        "entries": entries[start:start + LOGS_PER_PAGE],
+        "has_older": len(entries) > start + LOGS_PER_PAGE,
+        "name": name,
+        "level": level,
+        "page": page,
+    })
 
 @app.post("/view-as-user")
 def view_as_user(request: Request):

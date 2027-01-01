@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% set title = "Logs" %}
+{% set level_colors = {'DEBUG': 'text-base-content/50', 'INFO': 'text-primary', 'WARNING': 'text-warning', 'ERROR': 'text-error', 'CRITICAL': 'text-error'} %}
+
+{% block toolbar %}
+<form action="/logs" class="h-12 px-4 lg:px-6 bg-base-100/50 flex items-center justify-end gap-2">
+    <select name="name" aria-label="Log" class="select select-sm bg-transparent" onchange="this.form.submit()">
+        {% for value, label in [('clearerr', 'Clearerr'), ('removals', 'Removals'), ('exemptions', 'Exemptions')] %}
+        <option value="{{ value }}" {% if value == name %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <i class="fa-solid fa-filter"></i>
+    <select name="level" aria-label="Level" class="select select-sm bg-transparent" onchange="this.form.submit()">
+        {% for value, label in [('', 'All'), ('INFO', 'Info'), ('WARNING', 'Warning'), ('ERROR', 'Error'), ('DEBUG', 'Debug')] %}
+        <option value="{{ value }}" {% if value == level %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="overflow-x-auto">
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Level</th>
+                <th>Time</th>
+                <th>Message</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries %}
+            <tr class="hover">
+                <td class="align-top {{ level_colors[entry.level] }}">{{ entry.level | capitalize }}</td>
+                <td class="align-top whitespace-nowrap">{{ entry.time }}</td>
+                <td class="w-full align-top [overflow-wrap:anywhere]">
+                    {% if entry.details or entry.message | length > 300 %}
+                    <details>
+                        <summary class="cursor-pointer">{{ entry.message | truncate(300) }}</summary>
+                        <pre class="mt-2 p-2 bg-base-100 text-xs whitespace-pre-wrap">{{ entry.message }}
+{{ entry.details | join('\n') }}</pre>
+                    </details>
+                    {% else %}
+                    {{ entry.message }}
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="3" class="text-center text-base-content/50">No logs found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="flex items-center justify-center gap-4 mt-4">
+    {% if page > 1 %}<a class="btn btn-sm" href="/logs?name={{ name }}&level={{ level | urlencode }}&page={{ page - 1 }}">Newer</a>{% endif %}
+    {% if page > 1 or has_older %}<span class="text-sm">Page {{ page }}</span>{% endif %}
+    {% if has_older %}<a class="btn btn-sm" href="/logs?name={{ name }}&level={{ level | urlencode }}&page={{ page + 1 }}">Older</a>{% endif %}
+</div>
+{% endblock %}
