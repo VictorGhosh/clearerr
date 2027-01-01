@@ -15,12 +15,12 @@
     <label class="text-sm text-base-content/70">Run every
         <select name="every_hours" class="select select-sm select-bordered block mt-1 text-base-content">
             {% for hours in hour_options %}
-            <option value="{{ hours }}" {% if hours == (config.RUN_EVERY_HOURS or 24) %}selected{% endif %}>{{ 'Day' if hours == 24 else 'Hour' if hours == 1 else hours ~ ' hours' }}</option>
+            <option value="{{ hours }}" {% if hours == every_hours %}selected{% endif %}>{{ 'Day' if hours == 24 else 'Hour' if hours == 1 else hours ~ ' hours' }}</option>
             {% endfor %}
         </select>
     </label>
     <label class="text-sm text-base-content/70">Starting at
-        <input type="time" name="start" value="{{ config.RUN_START }}" required class="input input-sm input-bordered block mt-1 text-base-content">
+        <input type="time" name="start" value="{{ start }}" required class="input input-sm input-bordered block mt-1 text-base-content">
     </label>
     <button type="submit" class="btn btn-sm btn-success">Save</button>
     <span class="result text-sm leading-8"></span>

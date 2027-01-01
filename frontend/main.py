@@ -27,7 +27,7 @@ from settings.config import config
 
 BASE_DIR = Path(__file__).resolve().parent
 LOGS_PER_PAGE = 100
-RUN_EVERY_HOURS = [1, 2, 3, 4, 6, 8, 12, 24] # has to fit in a day
+HOUR_OPTIONS = [1, 2, 3, 4, 6, 8, 12, 24] # has to fit in a day
 
 app = FastAPI()
 cloudflare = Cloudflare_API()
@@ -114,6 +114,25 @@ def get_seasons(conn) -> dict:
         seasons.setdefault(row["show_rating_key"], []).append(row)
     return seasons
 
+def get_library(q: str = "", sort: str = "title") -> tuple[list, dict]:
+    '''movies and shows, and the seasons of the shows'''
+    if not has_library():
+        return [], {}
+
+    conn = get_db()
+    order = "title" if sort == "title" else "deletion_score ASC"
+    media = conn.execute(f"""
+        SELECT m.*, e.exempted_at, e.exempted_by, r.queued_at, r.queued_by
+        FROM media m
+        LEFT JOIN exempt e ON e.rating_key = m.rating_key
+        LEFT JOIN removal_queue r ON r.rating_key = m.rating_key
+        WHERE m.title LIKE ?
+        ORDER BY {order}
+    """, (f"%{q}%",)).fetchall()
+    seasons = get_seasons(conn)
+    conn.close()
+    return media, seasons
+
 def get_item(conn, rating_key: str):
     '''movie, show or season. seasons use the poster of their show'''
     return conn.execute("""
@@ -138,27 +157,29 @@ def obfuscate_email(email: str | None) -> str:
         return local[0] + "*" * (len(local) - 1)
     return local[:3] + "*" * (min(len(local) - 5, 5)) + local[-2:]
 
+def get_rules() -> dict:
+    with open(config._RULES_PATH) as f:
+        return yaml.safe_load(f)
+
+def run_status(request: Request, running: bool, error: str | None = None):
+    return templates.TemplateResponse(request=request, name="partials/run_status.html", context={
+        "running": running,
+        "error": error,
+        "dry_run": get_rules()["goal"]["dry_run"],
+        "last_run": get_last_run(),
+        "next_run": get_next_run(),
+        "cron": config.BACKEND_CRON,
+    })
+
 @app.exception_handler(403)
 def forbidden(request: Request, e: HTTPException):
     return templates.TemplateResponse(request=request, name="forbidden.html", context={"message": e.detail}, status_code=403)
 
 @app.get("/")
 def index(request: Request, section: str = ""):
-    if not has_library():
-        if is_admin(request):
-            return RedirectResponse(url="/settings/connections")
-        return templates.TemplateResponse(request=request, name="index.html", context={"media": [], "seasons": {}, "section": section})
-
-    conn = get_db()
-    media = conn.execute("""
-        SELECT m.*, e.exempted_at, e.exempted_by, r.queued_at, r.queued_by
-        FROM media m
-        LEFT JOIN exempt e ON e.rating_key = m.rating_key
-        LEFT JOIN removal_queue r ON r.rating_key = m.rating_key
-        ORDER BY title
-    """).fetchall()
-    seasons = get_seasons(conn)
-    conn.close()
+    if not has_library() and is_admin(request):
+        return RedirectResponse(url="/settings/connections")
+    media, seasons = get_library()
     return templates.TemplateResponse(request=request, name="index.html", context={"media": media, "seasons": seasons, "section": section})
 
 @app.get("/stats")
@@ -203,29 +224,16 @@ def metrics():
         raise HTTPException(status_code=503, detail="No library yet")
 
     conn = get_db()
-    data = get_metrics(conn)
+    data = get_metrics(conn, get_rules())
     conn.close()
     return Response(data, media_type="text/plain; version=0.0.4")
-
-def is_dry_run() -> bool:
-    with open(config._RULES_PATH) as f:
-        return yaml.safe_load(f)["goal"]["dry_run"]
-
-def run_status(request: Request, running: bool, error: str | None = None):
-    return templates.TemplateResponse(request=request, name="partials/run_status.html", context={
-        "running": running,
-        "error": error,
-        "dry_run": is_dry_run(),
-        "last_run": get_last_run(),
-        "next_run": get_next_run(),
-        "cron": config.BACKEND_CRON,
-    })
 
 @app.get("/runs", dependencies=[Depends(require_admin)])
 def runs(request: Request):
     return templates.TemplateResponse(request=request, name="runs.html", context={
-        "config": config,
-        "hour_options": RUN_EVERY_HOURS,
+        "every_hours": config.RUN_EVERY_HOURS or 24,
+        "start": config.RUN_START,
+        "hour_options": HOUR_OPTIONS,
         "now": datetime.now(),
     })
 
@@ -236,7 +244,7 @@ def runs_status(request: Request):
 @app.post("/runs/start", dependencies=[Depends(require_admin), Depends(require_htmx)])
 def runs_start(request: Request, dry_run: bool = Form()):
     # rules.yaml could have changed after the admin confirmed
-    if dry_run != is_dry_run():
+    if dry_run != get_rules()["goal"]["dry_run"]:
         return run_status(request, is_running(), "Dry run was just changed, nothing was started")
     if not is_running():
         start_run()
@@ -244,23 +252,21 @@ def runs_start(request: Request, dry_run: bool = Form()):
 
 @app.post("/runs/schedule", dependencies=[Depends(require_admin), Depends(require_htmx)])
 def runs_schedule(request: Request, every_hours: int = Form(), start: dt_time = Form()):
-    if every_hours not in RUN_EVERY_HOURS:
+    if every_hours not in HOUR_OPTIONS:
         raise HTTPException(status_code=422, detail="Has to fit in a day")
-    config.save_schedule(every_hours, start.strftime("%H:%M"))
+    config.save_schedule({"RUN_EVERY_HOURS": every_hours, "RUN_START": start.strftime("%H:%M")})
     update_cron()
     return run_status(request, is_running())
 
 @app.get("/settings/rules")
 def settings_rules(request: Request):
-    with open(config._RULES_PATH) as f:
-        rules = yaml.safe_load(f)
-    return templates.TemplateResponse(request=request, name="settings_rules.html", context={"rules": rules})
+    return templates.TemplateResponse(request=request, name="settings_rules.html", context={"rules": get_rules()})
 
 @app.get("/settings/connections", dependencies=[Depends(require_admin)])
 def settings_connections(request: Request):
     # never send the keys to the page, only if they are set
     connections = []
-    for name, (api, url_setting, key_setting) in CONNECTIONS.items():
+    for name, (_, url_setting, key_setting) in CONNECTIONS.items():
         connections.append({
             "name": name,
             "has_url": url_setting is not None,
@@ -277,36 +283,28 @@ def connection_submit(request: Request, name: str, action: str = Form(), url: st
         raise HTTPException(status_code=404, detail="Unknown connection")
     api, url_setting, key_setting = CONNECTIONS[name]
 
-    # the page does not know the key, empty means it was not changed
+    args = {}
+    changes = {}
+    if url_setting:
+        args["base_url"] = changes[url_setting] = url.strip().rstrip("/")
     if key_setting:
-        key = key.strip() or getattr(config, key_setting)
-    url = url.strip().rstrip("/")
+        # the page does not know the key, empty means it was not changed
+        args["api_key"] = changes[key_setting] = key.strip() or getattr(config, key_setting)
 
-    if url_setting and not url:
-        error = "URL is missing"
-    elif key_setting and not key:
-        error = "API key is missing"
-    elif not key_setting:
-        error = api(base_url=url).test_connection()
-    elif url_setting:
-        error = api(base_url=url, api_key=key).test_connection()
+    if not all(args.values()):
+        error = "URL or API key is missing"
     else:
-        error = api(api_key=key).test_connection()
+        error = api(**args).test_connection()
 
     if action == "save" and not error:
-        changes = {}
-        if key_setting:
-            changes[key_setting] = key
-        if url_setting:
-            changes[url_setting] = url
         config.save_connections(changes)
 
     return templates.TemplateResponse(request=request, name="partials/connection_result.html", context={"error": error, "action": action})
 
 @app.get("/logs", dependencies=[Depends(require_admin)])
 def logs(request: Request, name: Literal["clearerr", "removals", "exemptions"] = "clearerr", level: str = "", page: int = Query(1, ge=1)):
-    entries = read_log(config, name, level)
     start = (page - 1) * LOGS_PER_PAGE
+    entries = read_log(config, name, level, start + LOGS_PER_PAGE + 1) # one more to know if there are older ones
     return templates.TemplateResponse(request=request, name="logs.html", context={
         "entries": entries[start:start + LOGS_PER_PAGE],
         "has_older": len(entries) > start + LOGS_PER_PAGE,
@@ -329,18 +327,7 @@ def view_as_user(request: Request):
 
 @app.get("/search")
 def search(request: Request, q: str = "", sort: str = "title", section: str = ""):
-    conn = get_db()
-    order = "title" if sort == "title" else "deletion_score ASC"
-    media = conn.execute(f"""
-        SELECT m.*, e.exempted_at, e.exempted_by, r.queued_at, r.queued_by
-        FROM media m
-        LEFT JOIN exempt e ON e.rating_key = m.rating_key
-        LEFT JOIN removal_queue r ON r.rating_key = m.rating_key
-        WHERE m.title LIKE ?
-        ORDER BY {order}
-    """, (f"%{q}%",)).fetchall()
-    seasons = get_seasons(conn)
-    conn.close()
+    media, seasons = get_library(q, sort)
     return templates.TemplateResponse(request=request, name="partials/media_grid.html", context={"media": media, "seasons": seasons, "section": section})
 
 @app.get("/exempt/confirm/{rating_key}")
@@ -361,7 +348,6 @@ def exempt_toggle(request: Request, rating_key: str):
         conn.execute("INSERT INTO exempt (rating_key, exempted_at, exempted_by) VALUES (?, ?, ?)", (rating_key, int(time.time()), user))
     conn.commit()
     conn.close()
-    from fastapi.responses import RedirectResponse
     return RedirectResponse(url="/", status_code=303)
 
 @app.get("/remove/confirm/{rating_key}")
@@ -382,5 +368,4 @@ def remove_media(request: Request, rating_key: str):
         conn.execute("INSERT INTO removal_queue (rating_key, queued_at, queued_by) VALUES (?, ?, ?)", (rating_key, int(time.time()), user))    
     conn.commit()
     conn.close()
-    from fastapi.responses import RedirectResponse
     return RedirectResponse(url="/", status_code=303)

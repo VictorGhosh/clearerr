@@ -38,13 +38,11 @@ class Prometheus_API:
             return "Prometheus has no Clearerr stats yet, add Clearerr to prometheus.yml"
         return None
 
-    def get_history(self, query, days) -> dict | None:
-        '''Values of one stat by their timestamp, oldest first. Empty if there are none yet'''
+    def get_history(self, query, days) -> dict:
+        '''Values of one stat by their timestamp, oldest first. Empty if there are none'''
         now = int(time.time())
         params = {'query': query, 'start': now - days * 24 * 3600, 'end': now, 'step': '10m'}
         result = self._get_resp("/query_range", params=params)
-        if result is None:
-            return None
         if not result:
             return {}
         return {timestamp: float(value) for timestamp, value in result[0]['values']}

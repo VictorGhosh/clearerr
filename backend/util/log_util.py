@@ -49,27 +49,30 @@ def hide_keys(text: str, config) -> str:
             text = text.replace(getattr(config, name), "***")
     return text
 
-def read_log(config, name: str, level: str = "") -> list[dict]:
-    '''all entries of a log, newest first. name is clearerr, removals or exemptions'''
+def read_log(config, name: str, level: str, limit: int) -> list[dict]:
+    '''entries of a log, newest first. name is clearerr, removals or exemptions'''
     log_path = Path(config._LOG_PATH)
     if name != "clearerr":
         log_path = log_path.parent / f"{name}.log"
 
     entries = []
-    # oldest file first, backupCount is 3
-    for suffix in [".3", ".2", ".1", ""]:
+    # newest file first, backupCount is 3
+    for suffix in ["", ".1", ".2", ".3"]:
         path = Path(f"{log_path}{suffix}")
         if not path.exists():
             continue
+        file_entries = []
         text = hide_keys(path.read_text(errors="replace"), config)
         for line in text.split("\n"):
             match = re.match(r"([A-Z]+) (\d\d-\d\d-\d\d \d\d:\d\d:\d\d): (.*)", line)
             if match:
-                entries.append({"level": match[1], "time": match[2], "message": match[3], "details": []})
-            elif line and entries:
+                file_entries.append({"level": match[1], "time": match[2], "message": match[3], "details": []})
+            elif line and file_entries:
                 # traceback or library dump, belongs to the entry above
-                entries[-1]["details"].append(line)
+                file_entries[-1]["details"].append(line)
+        entries += [e for e in reversed(file_entries) if not level or e["level"] == level]
 
-    if level:
-        entries = [e for e in entries if e["level"] == level]
-    return entries[::-1]
+        # the files are large, only read the older ones if they are needed
+        if len(entries) >= limit:
+            break
+    return entries[:limit]

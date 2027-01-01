@@ -1,3 +1,25 @@
+{# show is only set for seasons, they can not be removed or exempted again if their show already is #}
+{% macro actions(item, size, show=none) %}
+{% if item.exempted_at %}
+<p class="text-xs text-success mt-1">Exempt by {{ item.exempted_by }} since {{ item.exempted_at | datetimeformat }}</p>
+{% endif %}
+{% if item.queued_at %}
+<p class="text-xs text-error mt-1">Removal requested by {{ item.queued_by }} on {{ item.queued_at | datetimeformat }}</p>
+{% endif %}
+<div class="flex gap-1 mt-2">
+    {% if item.queued_at %}
+    <a href="/remove/confirm/{{ item.rating_key }}" class="btn {{ size }} btn-warning flex-1 px-1">Cancel Remove</a>
+    {% elif not item.exempted_at and not show.queued_at %}
+    <a href="/remove/confirm/{{ item.rating_key }}" class="btn {{ size }} flex-1 px-1 hover:btn-error">Remove</a>
+    {% endif %}
+    {% if item.exempted_at %}
+    <a href="/exempt/confirm/{{ item.rating_key }}" class="btn {{ size }} flex-1 px-1 hover:btn-success">Unexempt</a>
+    {% elif not item.queued_at and not show.exempted_at %}
+    <a href="/exempt/confirm/{{ item.rating_key }}" class="btn {{ size }} flex-1 px-1 hover:btn-success">Exempt</a>
+    {% endif %}
+</div>
+{% endmacro %}
+
 {% for media_type, label in [('movie', 'Movies'), ('show', 'TV Shows')] if not section or section == media_type %}
 {% set items = media | selectattr('media_type', 'equalto', media_type) | list %}
 <details open class="mb-8">
@@ -8,7 +30,7 @@
         {% for item in items %}
         <div class="bg-base-100 shadow-md">
             {% if item.poster_url %}
-            <img src="{{ item.poster_url }}" loading="lazy" class="aspect-[2/3] w-full object-cover" />
+            <img src="{{ item.poster_url }}" alt="" loading="lazy" class="aspect-[2/3] w-full object-cover" />
             {% else %}
             <div class="aspect-[2/3] w-full bg-base-300 flex items-center justify-center text-4xl text-base-content/30">
                 <i class="fa-solid {% if media_type == 'movie' %}fa-film{% else %}fa-tv{% endif %}"></i>
@@ -18,24 +40,7 @@
             <div class="p-2 text-center">
                 <h2 class="text-sm truncate" title="{{ item.title }}">{{ item.title }}</h2>
                 <p class="text-xs text-base-content/50">{{ item.size | humansize or 'Unknown size' }}</p>
-                {% if item.exempted_at %}
-                <p class="text-xs text-success mt-1">Exempt by {{ item.exempted_by }} since {{ item.exempted_at | datetimeformat }}</p>
-                {% endif %}
-                {% if item.queued_at %}
-                <p class="text-xs text-error mt-1">Removal requested by {{ item.queued_by }} on {{ item.queued_at | datetimeformat }}</p>
-                {% endif %}
-                <div class="flex gap-1 mt-2">
-                    {% if item.queued_at %}
-                        <a href="/remove/confirm/{{ item.rating_key }}" class="btn btn-sm btn-warning flex-1 px-1">Cancel Remove</a>
-                    {% elif not item.exempted_at %}
-                        <a href="/remove/confirm/{{ item.rating_key }}" class="btn btn-sm flex-1 px-1 hover:btn-error">Remove</a>
-                    {% endif %}
-                    {% if not item.queued_at %}
-                        <a href="/exempt/confirm/{{ item.rating_key }}" class="btn btn-sm flex-1 px-1 hover:btn-success">
-                            {% if item.exempted_at %}Unexempt{% else %}Exempt{% endif %}
-                        </a>
-                    {% endif %}
-                </div>
+                {{ actions(item, 'btn-sm') }}
                 {% if media_type == 'show' %}
                 <details class="mt-2 text-left">
                     <summary class="text-xs cursor-pointer">Seasons</summary>
@@ -45,24 +50,7 @@
                             <span>{{ season.title | replace(item.title ~ ' - ', '') }}</span>
                             {% if season.size %}<span class="text-base-content/50">{{ season.size | humansize }}</span>{% endif %}
                         </div>
-                        {% if season.exempted_at %}
-                        <p class="text-success mt-1">Exempt by {{ season.exempted_by }} since {{ season.exempted_at | datetimeformat }}</p>
-                        {% endif %}
-                        {% if season.queued_at %}
-                        <p class="text-error mt-1">Removal requested by {{ season.queued_by }} on {{ season.queued_at | datetimeformat }}</p>
-                        {% endif %}
-                        <div class="flex gap-1 mt-1">
-                            {% if season.queued_at %}
-                                <a href="/remove/confirm/{{ season.rating_key }}" class="btn btn-xs btn-warning flex-1 px-1">Cancel Remove</a>
-                            {% elif not season.exempted_at and not item.queued_at %}
-                                <a href="/remove/confirm/{{ season.rating_key }}" class="btn btn-xs flex-1 px-1 hover:btn-error">Remove</a>
-                            {% endif %}
-                            {% if season.exempted_at or not (season.queued_at or item.exempted_at) %}
-                                <a href="/exempt/confirm/{{ season.rating_key }}" class="btn btn-xs flex-1 px-1 hover:btn-success">
-                                    {% if season.exempted_at %}Unexempt{% else %}Exempt{% endif %}
-                                </a>
-                            {% endif %}
-                        </div>
+                        {{ actions(season, 'btn-xs', item) }}
                     </div>
                     {% endfor %}
                 </details>

@@ -93,25 +93,25 @@ class Config:
             if saved.get(name):
                 setattr(self, name, saved[name])
 
-    def save_connections(self, changes: dict) -> None:
-        '''Saves all connections, not only the changes, so the template is not needed after this'''
-        connections = {name: getattr(self, name) for name in self.CONNECTIONS}
-        connections.update(changes)
+    def _save(self, path: str, names: list, changes: dict) -> None:
+        '''Saves everything in names, not only the changes, so the template is not needed after this'''
+        settings = {name: getattr(self, name) for name in names}
+        settings.update(changes)
 
         # replace it in one step, the backend could be starting right now
-        temp_path = f"{self._CONNECTIONS_PATH}.tmp"
+        temp_path = f"{path}.tmp"
         with open(temp_path, "w") as f:
-            os.chmod(temp_path, 0o600) # has api keys
-            json.dump(connections, f, indent=4)
-        os.replace(temp_path, self._CONNECTIONS_PATH)
+            os.chmod(temp_path, 0o600) # can have api keys
+            json.dump(settings, f, indent=4)
+        os.replace(temp_path, path)
 
         for name, value in changes.items():
             setattr(self, name, value)
 
-    def save_schedule(self, every_hours: int, start: str) -> None:
-        self.RUN_EVERY_HOURS = every_hours
-        self.RUN_START = start
-        with open(self._SCHEDULE_PATH, "w") as f:
-            json.dump({name: getattr(self, name) for name in self.SCHEDULE}, f, indent=4)
+    def save_connections(self, changes: dict) -> None:
+        self._save(self._CONNECTIONS_PATH, self.CONNECTIONS, changes)
+
+    def save_schedule(self, changes: dict) -> None:
+        self._save(self._SCHEDULE_PATH, self.SCHEDULE, changes)
 
 config = Config()

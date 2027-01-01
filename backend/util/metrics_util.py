@@ -1,10 +1,8 @@
-import yaml
 from prometheus_client import CollectorRegistry, Gauge, generate_latest
 
 from backend.api.os_storage import OS_Storage
-from settings.config import config
 
-def get_metrics(conn) -> bytes:
+def get_metrics(conn, rules: dict) -> bytes:
     '''Everything on /metrics for Prometheus. Only totals, anyone who can open Clearerr can open it'''
     # new registry each time, all the values are read from the database and disk anyway
     registry = CollectorRegistry()
@@ -36,8 +34,6 @@ def get_metrics(conn) -> bytes:
     Gauge("clearerr_disk_used_bytes", "Used space on the share", registry=registry).set(disk_used)
     Gauge("clearerr_disk_free_bytes", "Free space on the share", registry=registry).set(disk_free)
 
-    with open(config._RULES_PATH) as f:
-        rules = yaml.safe_load(f)
     target = Gauge("clearerr_target_free_bytes", "Free space that cleanup aims for", registry=registry)
     target.set(rules["goal"]["free_percentage"] * 0.01 * disk_total)
 
