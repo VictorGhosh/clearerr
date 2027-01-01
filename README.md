@@ -12,9 +12,9 @@ A media server with only 50% storage used is wasting expensive disk space, while
 
 The plex api does not provide watch statistics for any users besides the owner, even if they are in the same plex home account, and has wildly inacctuate storage estemates.
 
-Clearerr builds library models by hitting internal APIs for Plex, Jellyfin, and Tautulli. It validates the library models are equivalent (all media accounted for and pointing to the same locations) and puts out targeted updates to Plex and Jellyfin when there are discrepancies until all the apps are synced. Accurate watch data is derived as the most recent value between the three providers.
+Clearerr builds a library model by hitting internal APIs for Plex and Tautulli. It validates the model with Sonarr and Radarr (all media accounted for and pointing to the same folders). Anything they do not have is logged and skipped. Accurate watch data is derived as the most recent value between Plex and Tautulli.
 
-The sonarr and radarr apis are used to safely unmonitor and remove selected items. Shows are removed one season at a time, and the show itself goes with its last season. The seerr api then clears the old request so the media can be requested again. Afterwards targeted update requests are put to Plex and Jellyfin and the entire library is validated again.
+The sonarr and radarr apis are used to safely unmonitor and remove selected items. Shows are removed one season at a time, and the show itself goes with its last season. The seerr api then clears the old request so the media can be requested again. Afterwards targeted update requests are put to Plex and the entire library is validated again.
 
 ### Storage and Rules
 
@@ -44,11 +44,11 @@ In this iteration the media exemptions are set by a custom built and hosted web 
 
 ### Usage
 
-The container was built on unraid and can be added and setup using the template, my-Clearerr.xml. It currently only works if your media library has separate sub-directories for movies and tv shows, as is recommended by most arr guides anyway. You can set the names of these sub-directories in the template as well. The paths provided to Jellyfin and Plex must match exactly in order for validation to pass, again this is already recommended by most guides, i.e.
+The container was built on unraid and can be added and setup using the template, my-Clearerr.xml. It currently only works if your media library has separate sub-directories for movies and tv shows, as is recommended by most arr guides anyway. You can set the names of these sub-directories in the template as well. The folder names in Plex, Sonarr and Radarr must match in order for validation to pass, again this is already recommended by most guides, i.e.
 
 Plex: path : /data/media → /mnt/user/data/media/
-Jelly: path : /data/media/tv/ → /mnt/user/data/media/tv/
-Jelly: path : /data/media/movies/ → /mnt/user/data/media/movies/
+Sonarr: path : /data/media/tv/ → /mnt/user/data/media/tv/
+Radarr: path : /data/media/movies/ → /mnt/user/data/media/movies/
 
 You can get a TMDB token for free on their website but this will ultimately be an optional backup for fetching image urls if Tautulli becomes unresponsive.
 
@@ -64,7 +64,6 @@ You can get a TMDB token for free on their website but this will ultimately be a
 
 ## Bugs
 
-- [ ] Jellyfin targeted updates post removal are erroring but functional
 - [ ] Sonarr removal requests also somtimes reutrn error codes but are functional
 - [x] Possible that tautuli watch data updates are not working for shows or seasons. Logs and comments in that area imply that I left something obvious temporarily that I've since forgotten
 - [ ] remove broad except: clauses in clearerr.py and library_obj.py

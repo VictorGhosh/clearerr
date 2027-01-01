@@ -39,18 +39,8 @@ class Actions:
         pl.build_from_plex()
         log.debug(pl)
 
-        log.info('Building library model from Jellyfin...')
-        jl = Library()
-        jl.build_from_jellyfin()
-        log.debug(jl)
-
-            # Validate and update libraries
-        if pl == jl:
-            log.info("Library model validated successfully")
-            log.info("Setting Jellyfin IDs in Plex library object...")
-            pl.jellyfin_ids_to_pl(jl)
-        else:
-            log.error("Library model validation failed. They are not equivalent")
+        log.info("Validating library model with Sonarr and Radarr...")
+        pl.validate_with_arrs()
 
         log.info("Updating Plex watch statistics with Tautulli... (Expect warnings if Plex was watched without Tautulli running)")
         pl.update_from_tautulli()
@@ -109,12 +99,11 @@ class Actions:
             if time() > m.removal_scheduled + (rules.thresholds.process_scheduled_removal_after_hours * 3600):
                 if rules.goal.dry_run:
                     log.info(f"Scheduled removal of {m.title} expected, canceled for dry run")
-                    pl.remove_media(m, dry_run=True)
                     removals_log.info(f"Scheduled removal of {m.title} expected, canceled for dry run")
                 else:
                     log.info(f"Removing {m.title} due to schedule...")
                     removals_log.info(f"Removing {m.title} from {m.path}")
-                    if not pl.remove_media(m, dry_run=False):
+                    if not pl.remove_media(m):
                         log.error(f"Failed to remove {m.title}, skipping")
                         continue
                     actual_removals.append(m)
@@ -186,7 +175,8 @@ class Actions:
 
     @staticmethod
     def media_selection(pl: Library, clear_target: float) -> list:
-        combined_lib = pl.movies_and_seasons()
+        # only count what can really be removed or the target is never reached
+        combined_lib = [m for m in pl.movies_and_seasons() if m.removable]
         combined_lib.sort(key=lambda x: x.deletion_score, reverse=False)
 
         combined_lib_str = f'Media ({len(combined_lib)} total):\n'
@@ -197,11 +187,6 @@ class Actions:
         selected = []
         sum_selected = 0
         for media in combined_lib:
-            # only count what can really be removed or the target is never reached
-            if not pl.remove_media(media, dry_run=True):
-                log.warning(f"{media.title} can not be removed by Sonarr or Radarr, trying the next one")
-                continue
-
             selected.append(media)
             sum_selected += media.size
 
@@ -224,7 +209,7 @@ class Actions:
         removed = []
         for media in selected:
             log.info(f"Removing {media.title}...")
-            if not pl.remove_media(media, dry_run=False):
+            if not pl.remove_media(media):
                 log.error(f"Failed to remove {media.title}, skipping")
                 continue
             removed.append(media)

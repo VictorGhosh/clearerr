@@ -12,7 +12,6 @@ class _Media():
 
         # IDs
         self.rating_key: int | str | None = None # Plex apps
-        self.jellyfin_id: str | None = None
         self.ids: dict = {} # at least tmdb and tvdb
 
         self.poster_url: str | None = None
@@ -25,12 +24,12 @@ class _Media():
         self.deletion_score: float | None = None
         self.removal_exempt: bool = False
         self.removal_scheduled: int = -1
+        self.removable: bool = False # set when validated with sonarr and radarr
 
     def __str__(self):
         partial = {
             'title': self.title,
             'rating_key': self.rating_key,
-            'jellyfin_id': self.jellyfin_id,
             'added': self.added_on,
             'last_watched': self.last_watched,
             'size': human_size(self.size),

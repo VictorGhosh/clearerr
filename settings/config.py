@@ -15,6 +15,7 @@ class Config:
     PLEX_URL = os.environ.get("PLEX_URL") # "http://x.x.x.x:32400"
     PLEX_TOKEN = os.environ.get("PLEX_TOKEN")
 
+    # no longer in use, only here for jellyfin_api.py
     JELLYFIN_URL = os.environ.get("JELLYFIN_URL") # "http://x.x.x.x:8096"
     JELLYFIN_TOKEN = os.environ.get("JELLYFIN_TOKEN")
     

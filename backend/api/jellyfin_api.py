@@ -3,6 +3,7 @@ from settings.config import config
 import logging
 log = logging.getLogger(__name__)
 
+# NOTE: This file is no longer in use. The library is validated with Sonarr and Radarr now
 class Jellyfin_API:
     def __init__(self, base_url=config.JELLYFIN_URL, api_key=config.JELLYFIN_TOKEN):
         self.base_url = base_url

@@ -25,8 +25,6 @@
   <Config Name="/media" Target="/media" Default="/mnt/user/data/media/" Mode="rw" Description="Parent media directory. Subdirectories are set with MOVIE_DIR and SHOWS_DIR" Type="Path" Display="always" Required="true" Mask="false"></Config>
   <Config Name="PLEX_URL" Target="PLEX_URL" Default="" Mode="" Description="http://x.x.x.x:32400" Type="Variable" Display="always" Required="true" Mask="false"></Config>
   <Config Name="PLEX_TOKEN" Target="PLEX_TOKEN" Default="" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="true"></Config>
-  <Config Name="JELLYFIN_URL" Target="JELLYFIN_URL" Default="" Mode="" Description="http://x.x.x.x:8096" Type="Variable" Display="always" Required="false" Mask="false"></Config>
-  <Config Name="JELLYFIN_TOKEN" Target="JELLYFIN_TOKEN" Default="" Mode="" Description="" Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="TAUTULLI_URL" Target="TAUTULLI_URL" Default="" Mode="" Description="http://x.x.x.x:8181" Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="TAUTULLI_KEY" Target="TAUTULLI_KEY" Default="" Mode="" Description="" Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="SEERR_URL" Target="SEERR_URL" Default="" Mode="" Description="http://x.x.x.x:5055" Type="Variable" Display="always" Required="true" Mask="false"></Config>

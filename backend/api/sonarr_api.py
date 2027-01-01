@@ -73,9 +73,9 @@ class Sonarr_API:
                 log.exception(f"Unknown api query: {catchall}")
                 raise ValueError(f"Unknown api query: {catchall}")
 
-    def find_by_external_id(self, ids: dict) -> dict | None:
-        '''Find a show where at least one id matches and none of the others disagree'''
-        for series in self.get_api_query('get_series') or []:
+    def find_by_external_id(self, ids: dict, all_series: list) -> dict | None:
+        '''Find a show in get_series where at least one id matches and none of the others disagree'''
+        for series in all_series:
             pairs = [(ids.get('tvdb'), series.get('tvdbId')),
                      (ids.get('tmdb'), series.get('tmdbId')),
                      (ids.get('imdb'), series.get('imdbId'))]

@@ -1,6 +1,5 @@
 from .media_obj import *
 from backend.api.plex_api import Plex_API
-from backend.api.jellyfin_api import Jellyfin_API
 from backend.api.tautulli_api import Tautulli_API
 from backend.api.tmdb_api import Tmdb_API
 from backend.api.sonarr_api import Sonarr_API
@@ -154,91 +153,6 @@ class Library():
                         self.movies.append(media_obj)
                     elif lib_type == 'TV Shows':
                         self.shows.append(media_obj)
-
-    def build_from_jellyfin(self) -> None:
-        if self.movies != [] or self.shows != []:
-            raise ValueError(f"Media list is not empty")
-
-        j = Jellyfin_API()
-        o = OS_Storage()
-
-        vfs = j.get_api_query('VirtualFolders')
-        if not vfs:
-            log.error("Failed to fetch Jellyfin virtual folders")
-            raise ValueError("Failed to fetch Jellyfin virtual folders")
-
-        for vf in vfs:
-
-            lib_type = vf['Name']
-
-            season_data = []
-
-            if lib_type == 'Movies' or lib_type == 'Shows':
-                resp = j.get_api_query('items', {'parent_id': vf['ItemId']})
-                if not isinstance(resp, dict):
-                    log.error(f"Failed to fetch Jellyfin items for {vf.get('Name')}")
-                    continue
-
-                for media in resp['Items']:
-                    if lib_type == 'Movies':
-                        media_obj = Movie(media['Name'])
-                        media_obj.path = media.get('Path')
-                        provider_ids = media.get('ProviderIds') or {}
-                        media_obj.ids = {'imdb': provider_ids.get('Imdb'),
-                                         'tmdb': provider_ids.get('Tmdb')}
-                        media_obj.jellyfin_id = media.get('Id')
-                        self.movies.append(media_obj)
-
-                    elif lib_type == 'Shows':
-                        if media['Type'] == 'Series':
-                            media_obj = Show(media['Name'])
-                            media_obj.path = media.get('Path')
-                            provider_ids = media.get('ProviderIds') or {}
-                            media_obj.ids = {'imdb': provider_ids.get('Imdb'),
-                                             'tmdb': provider_ids.get('Tmdb'),
-                                             'tvdb': provider_ids.get('Tvdb')}
-                            media_obj.jellyfin_id = media.get('Id')
-                            self.shows.append(media_obj)
-                        
-                        elif media['Type'] == 'Season':
-                            season_data.append(media)
-                    
-                    # Both movies and shows
-                    try:
-                        media_obj.size = o.get_size(o.get_true_path(media_obj.path))
-                    except:
-                        log.error(f"Failed to find file size with jellyfin path: {media_obj.title}")
-
-            # After basic parsing add seasons to series, they seem to come after the show but to be safe I am doing seperate
-            for season in season_data:
-                
-                # Find parent object from list
-                parent_obj = None
-                for show in self.shows:
-
-                    if not isinstance(show, Show):
-                        log.exception(f'Expected only shows but found {show}')
-                        raise TypeError
-    
-                    if season.get('SeriesId') == show.jellyfin_id:
-                        parent_obj = show
-                        break
-
-                if parent_obj is None:
-                    log.exception(f"Failed to find parent for {season}")
-                    raise ValueError
-                
-                season_obj = Season(season['Name'])
-                season_obj.path = season.get('Path')
-                season_obj.ids = {'tvdb': (season.get('ProviderIds') or {}).get('Tvdb')}
-                season_obj.jellyfin_id = season.get('Id')
-
-                try:
-                    season_obj.size = o.get_size(o.get_true_path(season_obj.path))
-                except:
-                    log.error(f"Failed to find file size with plex path: {season_obj.title}, {parent_obj.title}")
-
-                parent_obj.seasons.append(season_obj)
 
     def update_from_tautulli(self) -> None:
         t = Tautulli_API()
@@ -398,69 +312,52 @@ class Library():
         for show in self.shows:
             show.deletion_score = min(s.deletion_score for s in show.seasons)
 
-    def jellyfin_ids_to_pl(self, other):
-        '''Takes a jellyfin library and addes the jellyfin ids to this library'''
-        if self != other:
-            log.exception(f"Libraries must be equivalent")
-            raise ValueError
+    def validate_with_arrs(self) -> None:
+        '''Check that Radarr and Sonarr can remove everything in the library'''
+        r = Radarr_API()
+        s = Sonarr_API()
+        radarr_movies = r.get_api_query('get_movies')
+        all_series = s.get_api_query('get_series')
+        # going on with only one of them would remove too many movies or too many shows
+        if not radarr_movies or not all_series:
+            log.error("Failed to fetch Radarr movies or Sonarr shows")
+            raise ValueError("Failed to fetch Radarr movies or Sonarr shows")
 
         for movie in self.movies:
-            for other_movie in other.movies:
-                if movie == other_movie:
-                    movie.jellyfin_id = other_movie.jellyfin_id
-                    break
+            movie.removable = self._find_in_radarr(r, movie, radarr_movies) is not None
 
         for show in self.shows:
-            for other_show in other.shows:
-                if show == other_show:
-                    show.jellyfin_id = other_show.jellyfin_id
-                    for season in show.seasons:
-                        for other_season in other_show.seasons:
-                            if season == other_season:
-                                season.jellyfin_id = other_season.jellyfin_id
-                                break
-                    break
+            series = s.find_by_external_id(show.ids, all_series)
+            if series is None:
+                continue
+            episode_files = s.get_api_query('get_episode_files', {'seriesId': series['id']}) or []
+            for season in show.seasons:
+                season.removable = self._find_season_files(season, episode_files) != []
 
-    def remove_media(self, media, dry_run: bool) -> bool:
-        '''Remove a movie or season and its files. Dry run only checks if it can be removed.'''
-        if isinstance(media, Season):
-            return self._remove_season(media, dry_run)
-        return self._remove_movie(media, dry_run)
+        failed = [m.title for m in self.movies_and_seasons() if not m.removable]
+        if failed:
+            log.warning(f"Sonarr and Radarr can not remove {len(failed)} items, they will be skipped: {failed}")
+        else:
+            log.info("Library model validated successfully")
 
-    def _remove_movie(self, movie, dry_run: bool) -> bool:
-        r = Radarr_API()
-        radarr_movie = r.find_by_external_id(movie.ids)
+    def _find_in_radarr(self, r, movie, radarr_movies: list) -> dict | None:
+        radarr_movie = r.find_by_external_id(movie.ids, radarr_movies)
         if radarr_movie is None:
-            return False
+            return None
 
         # a bad match in plex could point to some other movie, so the folder has to match too
         plex_dir = os.path.basename(os.path.dirname(movie.path))
         radarr_dir = os.path.basename(radarr_movie['path'])
         if plex_dir != radarr_dir:
             log.error(f"Path mismatch for {movie.title}: Plex has {plex_dir}, Radarr has {radarr_dir}")
-            return False
+            return None
+        return radarr_movie
 
-        if dry_run:
-            log.info(f"Radarr can remove {radarr_movie['path']}")
-            return True
-
-        if not r.delete_movie(radarr_movie['id']):
-            return False
-        self._clear_from_seerr(movie)
-        return True
-
-    def _remove_season(self, season, dry_run: bool) -> bool:
-        show = season.show
-        s = Sonarr_API()
-        series = s.find_by_external_id(show.ids)
-        if series is None:
-            return False
-
-        episode_files = s.get_api_query('get_episode_files', {'seriesId': series['id']}) or []
+    def _find_season_files(self, season, episode_files: list) -> list:
         season_files = [f for f in episode_files if f['seasonNumber'] == season.season_number]
         if not season_files:
             log.error(f"No files found in Sonarr for {season.title}")
-            return False
+            return []
 
         # plex and sonarr can number seasons differently, so the folder has to match too
         plex_dir = season.path.split('/')[-2:]
@@ -468,11 +365,37 @@ class Library():
             sonarr_dir = os.path.dirname(f['path']).split('/')[-2:]
             if plex_dir != sonarr_dir:
                 log.error(f"Path mismatch for {season.title}: Plex has {plex_dir}, Sonarr has {sonarr_dir}")
-                return False
+                return []
+        return season_files
 
-        if dry_run:
-            log.info(f"Sonarr can remove {len(season_files)} episode files in {season.path}")
-            return True
+    def remove_media(self, media) -> bool:
+        '''Remove a movie or season and its files'''
+        if isinstance(media, Season):
+            return self._remove_season(media)
+        return self._remove_movie(media)
+
+    def _remove_movie(self, movie) -> bool:
+        r = Radarr_API()
+        radarr_movie = self._find_in_radarr(r, movie, r.get_api_query('get_movies') or [])
+        if radarr_movie is None:
+            return False
+
+        if not r.delete_movie(radarr_movie['id']):
+            return False
+        self._clear_from_seerr(movie)
+        return True
+
+    def _remove_season(self, season) -> bool:
+        show = season.show
+        s = Sonarr_API()
+        series = s.find_by_external_id(show.ids, s.get_api_query('get_series') or [])
+        if series is None:
+            return False
+
+        episode_files = s.get_api_query('get_episode_files', {'seriesId': series['id']}) or []
+        season_files = self._find_season_files(season, episode_files)
+        if not season_files:
+            return False
 
         if not s.delete_season(series, season.season_number, season_files):
             return False
@@ -499,8 +422,5 @@ class Library():
             media = media.show
 
         p = Plex_API()
-        j = Jellyfin_API()
         if p.refresh_section_path(media.library_key, media.path) != True:
             log.error(f"Failed to trigger plex refresh for {media}")
-        if j.refresh_item(media.jellyfin_id) != True:
-            log.error(f"Failed to trigger jellyfin refresh for {media}")

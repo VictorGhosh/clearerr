@@ -55,9 +55,9 @@ class Radarr_API:
                 log.exception(f"Unknown api query: {catchall}")
                 raise ValueError(f"Unknown api query: {catchall}")
 
-    def find_by_external_id(self, ids: dict) -> dict | None:
-        '''Find a movie where at least one id matches and none of the others disagree'''
-        for movie in self.get_api_query('get_movies') or []:
+    def find_by_external_id(self, ids: dict, movies: list) -> dict | None:
+        '''Find a movie in get_movies where at least one id matches and none of the others disagree'''
+        for movie in movies:
             pairs = [(ids.get('tmdb'), movie.get('tmdbId')),
                      (ids.get('imdb'), movie.get('imdbId'))]
             matches = [str(a) == str(b) for a, b in pairs if a and b]

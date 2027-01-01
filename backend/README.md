@@ -5,9 +5,9 @@ The clearing and library scanning part
 The main execution is container by clearerr.py and split in to regions:
 
 1. Library building
-    - Two library objects are generated, one using the Plex api and the other using jellyfin
-    - The two are compared to each other to make sure there are no discrepancies
-    - The final library contains all the data from both, and is then updated with watch statistics from Tautulli. Finaly poster urls are grabbed from TMDB
+    - A library object is generated using the Plex api
+    - It is compared to Sonarr and Radarr to make sure everything in it can be removed. Anything that does not match is logged and skipped when selecting media
+    - The library is then updated with watch statistics from Tautulli. Finaly poster urls are grabbed from TMDB
     - Pull user exemption choices from the database and deletions scores are generating using the attributes and weights defined in settings/rules.yaml
     - Write the up to date library to the database. Missing media is also remove from the db tables.
 2. Storage check
@@ -21,6 +21,6 @@ The main execution is container by clearerr.py and split in to regions:
     - When the last season of a show is removed the show is removed from Sonarr too
     - Seerr entries are cleared for removed movies and shows so they can be requested again
 5. Validation
-    - Send targeted partial updated to Plex and Jellyfin. These trigger a search for update in only the path of the media that was removed, avoiding unneeded scans.
+    - Send targeted partial updated to Plex. These trigger a search for update in only the path of the media that was removed, avoiding unneeded scans.
     - Validate that that the media is now gone
     - Final calculations confirm storage space has been cleared
