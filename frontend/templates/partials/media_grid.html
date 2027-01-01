@@ -73,6 +73,35 @@
                             </a>
                         {% endif %}
                     </div>
+                    <details class="w-full mt-2 text-left">
+                        <summary class="text-sm cursor-pointer">Seasons</summary>
+                        {% for season in seasons.get(item.rating_key, []) %}
+                        <div class="flex flex-wrap items-center gap-1 mt-2">
+                            <span class="text-xs">
+                                {{ season.title | replace(item.title ~ ' - ', '') }}
+                                {% if season.size %}({{ season.size | humansize }}){% endif %}
+                            </span>
+                            <div class="flex gap-1 ml-auto">
+                                {% if season.queued_at %}
+                                    <a href="/remove/confirm/{{ season.rating_key }}" class="btn btn-xs btn-warning">Cancel Remove</a>
+                                {% elif not season.exempted_at and not item.queued_at %}
+                                    <a href="/remove/confirm/{{ season.rating_key }}" class="btn btn-xs btn-error">Remove</a>
+                                {% endif %}
+                                {% if season.exempted_at or not (season.queued_at or item.exempted_at) %}
+                                    <a href="/exempt/confirm/{{ season.rating_key }}" class="btn btn-xs btn-success">
+                                        {% if season.exempted_at %}Unexempt{% else %}Exempt{% endif %}
+                                    </a>
+                                {% endif %}
+                            </div>
+                            {% if season.exempted_at %}
+                            <span class="text-xs text-base-content/50 w-full">Exempt by {{ season.exempted_by }} since {{ season.exempted_at | datetimeformat }}</span>
+                            {% endif %}
+                            {% if season.queued_at %}
+                            <span class="text-xs text-error w-full">Removal requested by {{ season.queued_by }} on {{ season.queued_at | datetimeformat }}</span>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </details>
                 </div>
             </div>
             {% endfor %}  

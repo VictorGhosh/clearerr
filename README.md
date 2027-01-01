@@ -14,7 +14,7 @@ The plex api does not provide watch statistics for any users besides the owner, 
 
 Clearerr builds library models by hitting internal APIs for Plex, Jellyfin, and Tautulli. It validates the library models are equivalent (all media accounted for and pointing to the same locations) and puts out targeted updates to Plex and Jellyfin when there are discrepancies until all the apps are synced. Accurate watch data is derived as the most recent value between the three providers.
 
-The seererr api is used to safely remove and unmonitor selected items. Afterwards targeted update requests are put to Plex and Jellyfin and the entire library is validated again.
+The sonarr and radarr apis are used to safely unmonitor and remove selected items. Shows are removed one season at a time, and the show itself goes with its last season. The seerr api then clears the old request so the media can be requested again. Afterwards targeted update requests are put to Plex and Jellyfin and the entire library is validated again.
 
 ### Storage and Rules
 
@@ -54,7 +54,7 @@ You can get a TMDB token for free on their website but this will ultimately be a
 
 ## Future Features
 
-- [ ] Support for saving and removing seasons - this is waiting on me to migrate off my segmented macvlan network as it can only really be via sonarr which I have on a different vlan
+- [x] Support for saving and removing seasons
 - [x] Improve UI: add "requested by" field
 - [ ] Improve UI: storage metrics and "recently deleted" - most likely be a new page in the UI
 - [ ] Add periodic health checks, especially for less used api connections like Seererr

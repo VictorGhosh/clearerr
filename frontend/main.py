@@ -26,6 +26,36 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+def get_seasons(conn) -> dict:
+    '''seasons grouped by the rating key of their show'''
+    rows = conn.execute("""
+        SELECT s.*, e.exempted_at, e.exempted_by, r.queued_at, r.queued_by
+        FROM seasons s
+        LEFT JOIN exempt e ON e.rating_key = s.rating_key
+        LEFT JOIN removal_queue r ON r.rating_key = s.rating_key
+        ORDER BY s.rowid
+    """).fetchall()
+    seasons = {}
+    for row in rows:
+        seasons.setdefault(row["show_rating_key"], []).append(row)
+    return seasons
+
+def get_item(conn, rating_key: str):
+    '''movie, show or season. seasons use the poster of their show'''
+    return conn.execute("""
+        SELECT m.*, e.exempted_at, r.queued_at
+        FROM (
+            SELECT rating_key, title, poster_url FROM media
+            UNION ALL
+            SELECT s.rating_key, s.title, p.poster_url
+            FROM seasons s
+            JOIN media p ON p.rating_key = s.show_rating_key
+        ) m
+        LEFT JOIN exempt e ON e.rating_key = m.rating_key
+        LEFT JOIN removal_queue r ON r.rating_key = m.rating_key
+        WHERE m.rating_key = ?
+    """, (rating_key,)).fetchone()
+
 def obfuscate_email(email: str) -> str:
     if not email or email == "unknown":
         return "unknown"
@@ -44,8 +74,9 @@ def index(request: Request):
         LEFT JOIN removal_queue r ON r.rating_key = m.rating_key
         ORDER BY title
     """).fetchall()
+    seasons = get_seasons(conn)
     conn.close()
-    return templates.TemplateResponse(request=request, name="index.html", context={"media": media})
+    return templates.TemplateResponse(request=request, name="index.html", context={"media": media, "seasons": seasons})
 
 @app.get("/stats")
 def stats(request: Request):
@@ -86,18 +117,14 @@ def search(request: Request, q: str = "", sort: str = "title"):
         WHERE m.title LIKE ?
         ORDER BY {order}
     """, (f"%{q}%",)).fetchall()
+    seasons = get_seasons(conn)
     conn.close()
-    return templates.TemplateResponse(request=request, name="partials/media_grid.html", context={"media": media})
+    return templates.TemplateResponse(request=request, name="partials/media_grid.html", context={"media": media, "seasons": seasons})
 
 @app.get("/exempt/confirm/{rating_key}")
 def exempt_confirm(request: Request, rating_key: str):
     conn = get_db()
-    item = conn.execute("""
-        SELECT m.*, e.exempted_at 
-        FROM media m
-        LEFT JOIN exempt e ON e.rating_key = m.rating_key
-        WHERE m.rating_key = ?
-    """, (rating_key,)).fetchone()
+    item = get_item(conn, rating_key)
     conn.close()
     return templates.TemplateResponse(request=request, name="exempt_confirm.html", context={"item": item})
 
@@ -118,13 +145,7 @@ def exempt_toggle(request: Request, rating_key: str):
 @app.get("/remove/confirm/{rating_key}")
 def remove_confirm(request: Request, rating_key: str):
     conn = get_db()
-    item = conn.execute("""
-        SELECT m.*, e.exempted_at, r.queued_at
-        FROM media m
-        LEFT JOIN exempt e ON e.rating_key = m.rating_key
-        LEFT JOIN removal_queue r ON r.rating_key = m.rating_key
-        WHERE m.rating_key = ?
-    """, (rating_key,)).fetchone()
+    item = get_item(conn, rating_key)
     conn.close()
     return templates.TemplateResponse(request=request, name="remove_confirm.html", context={"item": item})
 

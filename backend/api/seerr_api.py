@@ -5,9 +5,9 @@ import logging
 log = logging.getLogger(__name__)
 
 class Seerr_API:
-    '''Seerr api mainly for removing media.
-    NOTE: No implementation has been done for seasons yet. I have not found an endpoint that can make
-    it work even though the seasons do have their own seerr ids.'''
+    '''Seerr api for clearing entries of removed media so they can be requested again.
+    NOTE: Files are removed with Sonarr and Radarr now, delete_media is no longer in use. Single seasons
+    are left for Seerr to notice, I have not found an endpoint for them even though they have seerr ids.'''
 
     def __init__(self, base_url=config.SEERR_URL, api_key=config.SEERR_KEY):
         if not base_url:
@@ -79,6 +79,10 @@ class Seerr_API:
             return item
         log.error(f"Could not find media in Seerr with rating_key={rating_key}")
         return None
+
+    def clear_media(self, seerr_id) -> bool:
+        '''Remove the entry and its requests from Seerr. Does not touch files.'''
+        return self._delete(f"/media/{seerr_id}")
 
     def delete_media(self, seerr_id) -> bool:
         '''Delete media files then remove from Seerr. Works for both movies and shows.

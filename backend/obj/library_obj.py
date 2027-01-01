@@ -3,7 +3,11 @@ from backend.api.plex_api import Plex_API
 from backend.api.jellyfin_api import Jellyfin_API
 from backend.api.tautulli_api import Tautulli_API
 from backend.api.tmdb_api import Tmdb_API
+from backend.api.sonarr_api import Sonarr_API
+from backend.api.radarr_api import Radarr_API
+from backend.api.seerr_api import Seerr_API
 from backend.api.os_storage import OS_Storage
+import os
 import sqlite3
 import logging
 log = logging.getLogger(__name__)
@@ -54,6 +58,13 @@ class Library():
 
         return True
 
+    def movies_and_seasons(self) -> list:
+        '''Everything that can be removed on its own'''
+        seasons = []
+        for show in self.shows:
+            seasons += show.seasons
+        return self.movies + seasons
+
     def build_from_plex(self) -> None:
         if self.movies != [] or self.shows != []:
             raise ValueError(f"Media list is not empty")
@@ -85,12 +96,15 @@ class Library():
                         media_obj = Show(media['title'])
 
                         children = p.get_api_query('get_children', {'rating_key': media['ratingKey']})
-                        if not isinstance(children, list):
+                        if not children:
+                            # going on without them would clear their exemptions from the database
                             log.error(f"Failed to fetch Plex children for {media['title']}")
-                            children = []
+                            raise ValueError(f"Failed to fetch Plex children for {media['title']}")
 
                         for c in children:
-                            season = Season(c['title'])
+                            season = Season(f"{media['title']} - {c['title']}")
+                            season.show = media_obj
+                            season.season_number = c.get('index')
 
                             season.rating_key = c.get('ratingKey')
                             season.added_on = c.get('addedAt')
@@ -257,6 +271,10 @@ class Library():
                 t_season_dat = t.get_api_query('get_history', {'parent_rating_key': season.rating_key})
                 update_from_tautulli_helper(season, t_season_dat)
 
+                # unwatched seasons may be up next for someone, so use the date from the show
+                if season.last_watched is None:
+                    season.last_watched = show.last_watched
+
     def update_poster_urls(self) -> None:
         t = Tmdb_API()
 
@@ -295,10 +313,10 @@ class Library():
             log.error(f"Failed to read exempt table from database: {e}")
             return
     
-        for media in self.movies + self.shows:
+        for media in self.shows + self.movies_and_seasons():
             if media.rating_key in exempt_keys:
                 media.removal_exempt = True
-                log.debug(f"Marked as exempt: {media.title}")        
+                log.debug(f"Marked as exempt: {media.title}")
 
     def update_removal_scheduled_status(self, db_path: str) -> None:
         try:
@@ -317,13 +335,25 @@ class Library():
         except Exception as e:
             log.error(f"Failed to read removal_queue table from database: {e}")
             return
-        for media in self.movies + self.shows:
+        for media in self.shows + self.movies_and_seasons():
             if media.rating_key in removal_rows:
                 media.removal_scheduled = removal_rows[media.rating_key]
                 log.debug(f"Marked for removal: {media.title} at {media.removal_scheduled}")
 
+    def update_seasons_from_shows(self) -> None:
+        '''Seasons follow their show unless they were exempted or scheduled on their own'''
+        for show in self.shows:
+            for season in show.seasons:
+                if season.removal_exempt or season.removal_scheduled > -1:
+                    continue
+                if show.removal_exempt:
+                    season.removal_exempt = True
+                # seasons added after the request are not part of it
+                elif show.removal_scheduled > -1 and season.added_on < show.removal_scheduled:
+                    season.removal_scheduled = show.removal_scheduled
+
     def update_deletion_scores(self, ordering: list) -> None:
-        all_media = self.movies + self.shows
+        all_media = self.movies_and_seasons()
         
         for item in ordering:
             field, weight, required = item['field'], item['weight'], item['required']
@@ -364,6 +394,10 @@ class Library():
             if media.removal_exempt:
                 media.deletion_score += shift
 
+        # shows are only scored for sorting in the front end, use the season closest to removal
+        for show in self.shows:
+            show.deletion_score = min(s.deletion_score for s in show.seasons)
+
     def jellyfin_ids_to_pl(self, other):
         '''Takes a jellyfin library and addes the jellyfin ids to this library'''
         if self != other:
@@ -387,7 +421,83 @@ class Library():
                                 break
                     break
 
+    def remove_media(self, media, dry_run: bool) -> bool:
+        '''Remove a movie or season and its files. Dry run does all the same checks but stops before removing.'''
+        if isinstance(media, Season):
+            return self._remove_season(media, dry_run)
+        return self._remove_movie(media, dry_run)
+
+    def _remove_movie(self, movie, dry_run: bool) -> bool:
+        r = Radarr_API()
+        radarr_movie = r.find_by_external_id(movie.ids)
+        if radarr_movie is None:
+            return False
+
+        # a bad match in plex could point to some other movie, so the folder has to match too
+        plex_dir = os.path.basename(os.path.dirname(movie.path))
+        radarr_dir = os.path.basename(radarr_movie['path'])
+        if plex_dir != radarr_dir:
+            log.error(f"Path mismatch for {movie.title}: Plex has {plex_dir}, Radarr has {radarr_dir}")
+            return False
+
+        if dry_run:
+            log.info(f"Dry run, would remove {radarr_movie['path']} with Radarr")
+            return False
+
+        if not r.delete_movie(radarr_movie['id']):
+            return False
+        self._clear_from_seerr(movie)
+        return True
+
+    def _remove_season(self, season, dry_run: bool) -> bool:
+        show = season.show
+        s = Sonarr_API()
+        series = s.find_by_external_id(show.ids)
+        if series is None:
+            return False
+
+        episode_files = s.get_api_query('get_episode_files', {'seriesId': series['id']}) or []
+        season_files = [f for f in episode_files if f['seasonNumber'] == season.season_number]
+        if not season_files:
+            log.error(f"No files found in Sonarr for {season.title}")
+            return False
+
+        # plex and sonarr can number seasons differently, so the folder has to match too
+        plex_dir = season.path.split('/')[-2:]
+        for f in season_files:
+            sonarr_dir = os.path.dirname(f['path']).split('/')[-2:]
+            if plex_dir != sonarr_dir:
+                log.error(f"Path mismatch for {season.title}: Plex has {plex_dir}, Sonarr has {sonarr_dir}")
+                return False
+
+        if dry_run:
+            log.info(f"Dry run, would remove {len(season_files)} episode files in {season.path} with Sonarr")
+            return False
+
+        if not s.delete_season(series, season.season_number, season_files):
+            return False
+
+        # remove the show as well if that was the last of it
+        show.seasons = [other for other in show.seasons if other is not season]
+        files_left = s.get_api_query('get_episode_files', {'seriesId': series['id']})
+        if not show.seasons and files_left == []:
+            log.info(f"No seasons left, removing {show.title} from Sonarr")
+            if s.delete_series(series['id']):
+                self._clear_from_seerr(show)
+        return True
+
+    def _clear_from_seerr(self, media) -> None:
+        '''Clear the old request so the media can be requested again'''
+        s = Seerr_API()
+        seerr_item = s.find_by_external_id(media.rating_key, media.ids)
+        if seerr_item is not None:
+            s.clear_media(seerr_item['id'])
+
     def trigger_media_refresh(self, media):
+        # refresh the whole show so it is also noticed if the show is gone
+        if isinstance(media, Season):
+            media = media.show
+
         p = Plex_API()
         j = Jellyfin_API()
         if p.refresh_section_path(media.library_key, media.path) != True:

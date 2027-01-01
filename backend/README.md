@@ -15,10 +15,11 @@ The main execution is container by clearerr.py and split in to regions:
     - Calculate the share usage using shutil. This value will include extra, non-media, files in the share
     - Determine if and how much clearing is needed and set a target
 3. Media Selection
-    - Heuristic Ranking: Orders media based on the calculated deletion scores. It selects candidates top-down until the storage target is met. "Exempt" media as defined by users is sent to the bottom of the list, but the order in maintained.
+    - Heuristic Ranking: Orders media based on the calculated deletion scores. It selects candidates top-down until the storage target is met. "Exempt" media as defined by users is sent to the bottom of the list, but the order in maintained. Shows are ranked by season, and seasons follow the exemption or removal request of their show unless they have their own.
 4. Removal
-    - Using Seererr first delete the media files and then the data itself so it does not get re-requested
-    - This also removes them from Sonarr/Radarr
+    - Movies are removed with Radarr and seasons are unmonitored and removed with Sonarr. The folder in Plex has to match or the item is skipped
+    - When the last season of a show is removed the show is removed from Sonarr too
+    - Seerr entries are cleared for removed movies and shows so they can be requested again
 5. Validation
     - Send targeted partial updated to Plex and Jellyfin. These trigger a search for update in only the path of the media that was removed, avoiding unneeded scans.
     - Validate that that the media is now gone

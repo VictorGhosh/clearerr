@@ -83,6 +83,8 @@ class Season(_Media):
 
     def __init__(self, title: str):
         super().__init__(title)
+        self.show: Show | None = None
+        self.season_number: int | None = None
 
 
 class Show(_Media):

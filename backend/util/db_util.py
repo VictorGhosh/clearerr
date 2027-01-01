@@ -34,6 +34,7 @@ class DB_Handler:
                 show_rating_key TEXT,
                 tmdb_key TEXT,
                 title TEXT,
+                size INTEGER,
                 FOREIGN KEY (show_rating_key) REFERENCES media(rating_key)
             )
         """)
@@ -79,17 +80,17 @@ class DB_Handler:
             if isinstance(item, Show):
                 for season in item.seasons:
                     cursor.execute("""
-                        INSERT INTO seasons VALUES (?, ?, ?, ?)
-                    """, (season.rating_key, item.rating_key, season.ids.get('tmdb'), season.title))
+                        INSERT INTO seasons VALUES (?, ?, ?, ?, ?)
+                    """, (season.rating_key, item.rating_key, season.ids.get('tmdb'), season.title, season.size))
 
         # clean up exempt and removal entries for media no longer in library
         cursor.execute("""
             DELETE FROM exempt WHERE rating_key NOT IN 
-            (SELECT rating_key FROM media)
+            (SELECT rating_key FROM media UNION SELECT rating_key FROM seasons)
         """)
         cursor.execute("""
             DELETE FROM removal_queue WHERE rating_key NOT IN 
-            (SELECT rating_key FROM media)
+            (SELECT rating_key FROM media UNION SELECT rating_key FROM seasons)
         """)
 
         conn.commit()

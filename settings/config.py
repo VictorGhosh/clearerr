@@ -24,6 +24,12 @@ class Config:
     SEERR_URL = os.environ.get("SEERR_URL") # "http://x.x.x.x:5055"
     SEERR_KEY = os.environ.get("SEERR_KEY")
 
+    SONARR_URL = os.environ.get("SONARR_URL") # "http://x.x.x.x:8989"
+    SONARR_KEY = os.environ.get("SONARR_KEY")
+
+    RADARR_URL = os.environ.get("RADARR_URL") # "http://x.x.x.x:7878"
+    RADARR_KEY = os.environ.get("RADARR_KEY")
+
     # External APIs
     TMDB_TOKEN = os.environ.get("TMDB_TOKEN")
     TMDB_IMAGE_SIZE = os.environ.get("TMDB_IMAGE_SIZE", "w342") # w92, w154, w185, w342, w500, w780, original

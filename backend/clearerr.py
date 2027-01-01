@@ -6,7 +6,6 @@ from time import sleep, time
 from types import SimpleNamespace
 
 from .api.os_storage import human_size  # TODO: this should be in storage_obj
-from .api.seerr_api import Seerr_API
 
 from .obj.library_obj import Library
 from .obj.storage_obj import Storage
@@ -69,6 +68,7 @@ class Actions:
 
         log.info("Updating library with scheduled removals from database...")
         pl.update_removal_scheduled_status(config._DB_PATH)
+        pl.update_seasons_from_shows()
              
         log.info("Generating media deletion scores...")
         deletion_scoring_rules = rules.ordering
@@ -95,7 +95,7 @@ class Actions:
         """
         exempt_media = []
         remove_media = []
-        for m in pl.movies + pl.shows:
+        for m in pl.movies_and_seasons():
             if m.removal_exempt:
                 exempt_media.append(m)
             if m.removal_scheduled > -1:
@@ -109,16 +109,14 @@ class Actions:
             if time() > m.removal_scheduled + (rules.thresholds.process_scheduled_removal_after_hours * 3600):
                 if rules.goal.dry_run:
                     log.info(f"Scheduled removal of {m.title} expected, canceled for dry run")
+                    pl.remove_media(m, dry_run=True)
                     removals_log.info(f"Scheduled removal of {m.title} expected, canceled for dry run")
                 else:
-                    s = Seerr_API()
                     log.info(f"Removing {m.title} due to schedule...")
                     removals_log.info(f"Removing {m.title} from {m.path}")
-                    seerr_item = s.find_by_external_id(m.rating_key, m.ids)
-                    if seerr_item is None:
-                        log.error(f"Could not find {m.title} in Seerr, skipping removal")
+                    if not pl.remove_media(m, dry_run=False):
+                        log.error(f"Failed to remove {m.title}, skipping")
                         continue
-                    s.delete_media(seerr_item['id'])
                     actual_removals.append(m)
 
         if actual_removals:
@@ -134,7 +132,8 @@ class Actions:
             pl2.build_from_plex()
             log.debug(pl2)
 
-            still_present = [m for m in actual_removals if m in pl2.movies + pl2.shows]
+            present_keys = [m.rating_key for m in pl2.movies_and_seasons()]
+            still_present = [m for m in actual_removals if m.rating_key in present_keys]
             if still_present:
                 log.error(f"Media still present after deletion: {[m.title for m in still_present]}")
             else:
@@ -187,7 +186,7 @@ class Actions:
 
     @staticmethod
     def media_selection(pl: Library, clear_target: float) -> list:
-        combined_lib = pl.movies + pl.shows
+        combined_lib = pl.movies_and_seasons()
         combined_lib.sort(key=lambda x: x.deletion_score, reverse=False)
 
         combined_lib_str = f'Media ({len(combined_lib)} total):\n'
@@ -214,21 +213,22 @@ class Actions:
     @staticmethod
     def removal_and_validation(pl: Library, selected: list, rules: SimpleNamespace) -> None:
         if rules.goal.dry_run:
+            for media in selected:
+                pl.remove_media(media, dry_run=True)
             log.info(f"Dry run is enabled, stopping here") 
             sys.exit(0)
 
-        s = Seerr_API()
+        removed = []
         for media in selected:
             log.info(f"Removing {media.title}...")
-            seerr_item = s.find_by_external_id(media.rating_key, media.ids)
-            if seerr_item is None:
-                log.error(f"Could not find {media.title} in Seerr, skipping removal")
+            if not pl.remove_media(media, dry_run=False):
+                log.error(f"Failed to remove {media.title}, skipping")
                 continue
-            s.delete_media(seerr_item['id'])
+            removed.append(media)
 
         # Validation
         log.info("Triggering focused library updates for removed media...")
-        for media in selected:
+        for media in removed:
             pl.trigger_media_refresh(media)
 
         log.info("Waiting 30 seconds for refreshes to complete...")
@@ -239,13 +239,14 @@ class Actions:
         pl2.build_from_plex()
         log.debug(pl2)
 
-        still_present = [m for m in selected if m in pl2.movies + pl2.shows]
+        present_keys = [m.rating_key for m in pl2.movies_and_seasons()]
+        still_present = [m for m in removed if m.rating_key in present_keys]
         if still_present:
             log.error(f"Media still present after deletion: {[m.title for m in still_present]}")
         else:
             log.info("All targeted media removal validated")
 
-        DB_Handler.log_removals(selected, still_present, "storage_cleanup", config._DB_PATH)
+        DB_Handler.log_removals(removed, still_present, "storage_cleanup", config._DB_PATH)
 
     @staticmethod
     def process_storage_results(s: Storage) -> None:

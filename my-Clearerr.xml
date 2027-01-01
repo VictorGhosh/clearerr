@@ -31,6 +31,10 @@
   <Config Name="TAUTULLI_KEY" Target="TAUTULLI_KEY" Default="" Mode="" Description="" Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="SEERR_URL" Target="SEERR_URL" Default="" Mode="" Description="http://x.x.x.x:5055" Type="Variable" Display="always" Required="true" Mask="false"></Config>
   <Config Name="SEERR_KEY" Target="SEERR_KEY" Default="" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="SONARR_URL" Target="SONARR_URL" Default="" Mode="" Description="http://x.x.x.x:8989" Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="SONARR_KEY" Target="SONARR_KEY" Default="" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="RADARR_URL" Target="RADARR_URL" Default="" Mode="" Description="http://x.x.x.x:7878" Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="RADARR_KEY" Target="RADARR_KEY" Default="" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="true"></Config>
   <Config Name="TMDB_TOKEN" Target="TMDB_TOKEN" Default="" Mode="" Description="Used to grab posters. Make an account with TMDB" Type="Variable" Display="always" Required="false" Mask="true"></Config>
   <Config Name="BACKEND_CRON" Target="BACKEND_CRON" Default="0 */6 * * *" Mode="" Description="Cron schedule to run backend at, i.e. when library and images are updated and media is parsed/removed" Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="/app/db" Target="/app/db" Default="/mnt/user/appdata/clearerr/db/" Mode="rw" Description="Database location mapped so db will persist container rebuilds" Type="Path" Display="advanced-hide" Required="false" Mask="false"></Config>
