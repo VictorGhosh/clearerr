@@ -2,6 +2,7 @@ import os
 import shutil
 import logging
 from pathlib import Path
+from time import sleep
 from settings.config import config
 log = logging.getLogger(__name__)
 
@@ -14,6 +15,17 @@ class OS_Storage():
     def get_disk_usage(self):
         '''share/array stats from shutil. these are more accurate to the filesystem than a directory walk'''
         return shutil.disk_usage(self.root)
+
+    def wait_for_free_space(self) -> None:
+        '''Free space keeps growing for a while after large files are deleted, wait for it to stop'''
+        last_free = self.get_disk_usage().free
+        for _ in range(60): # 10 minutes max
+            sleep(10)
+            free = self.get_disk_usage().free
+            if free <= last_free:
+                return
+            last_free = free
+        log.warning("Free space is still growing after 10 minutes, continuing anyway")
 
     def get_true_path(self, path):
         '''Given the path provided by the plex api, get the path in the clearerr container.

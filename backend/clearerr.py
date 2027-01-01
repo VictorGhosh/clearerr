@@ -5,7 +5,7 @@ import yaml
 from time import sleep, time
 from types import SimpleNamespace
 
-from .api.os_storage import human_size  # TODO: this should be in storage_obj
+from .api.os_storage import OS_Storage, human_size  # TODO: this should be in storage_obj
 
 from .obj.library_obj import Library
 from .obj.storage_obj import Storage
@@ -115,6 +115,7 @@ class Actions:
 
             log.info("Waiting 30 seconds for refreshes to complete...")
             sleep(30)
+            OS_Storage().wait_for_free_space()
 
             log.info("Rebuilding library model from Plex....")
             pl2 = Library()
@@ -221,6 +222,7 @@ class Actions:
 
         log.info("Waiting 30 seconds for refreshes to complete...")
         sleep(30)
+        OS_Storage().wait_for_free_space()
 
         log.info("Rebuilding library model from Plex....")
         pl2 = Library()
