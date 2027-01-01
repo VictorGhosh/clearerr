@@ -4,6 +4,7 @@ import sqlite3
 import yaml
 import os
 import time
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 from datetime import datetime
 
@@ -24,7 +25,15 @@ def datetimeformat(value):
 templates.env.filters["datetimeformat"] = datetimeformat
 templates.env.filters["humansize"] = human_size
 
+def is_local_admin(request: Request) -> bool:
+    '''opened straight from LOCAL_ADMIN_NETWORK, not through cloudflare or another proxy'''
+    if not config.LOCAL_ADMIN_NETWORK or "Cf-Ray" in request.headers or "X-Forwarded-For" in request.headers:
+        return False
+    return ip_address(request.client.host) in ip_network(config.LOCAL_ADMIN_NETWORK, strict=False)
+
 def get_email(request: Request) -> str | None:
+    if is_local_admin(request):
+        return config.ADMIN_EMAIL
     # NOTE: Cf-Access-Authenticated-User-Email can be faked by anyone who skips cloudflare, the token can not
     return cloudflare.get_email(request.headers.get("Cf-Access-Jwt-Assertion"))
 

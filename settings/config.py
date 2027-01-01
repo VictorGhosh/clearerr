@@ -35,6 +35,8 @@ class Config:
     CLOUDFLARE_URL = os.environ.get("CLOUDFLARE_URL") # "https://yourteam.cloudflareaccess.com"
     CLOUDFLARE_AUD = os.environ.get("CLOUDFLARE_AUD")
     ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
+    # everyone here is admin without a login. off if empty
+    LOCAL_ADMIN_NETWORK = os.environ.get("LOCAL_ADMIN_NETWORK") # "x.x.x.x" or "x.x.x.0/24"
 
     # External APIs
     TMDB_TOKEN = os.environ.get("TMDB_TOKEN")
