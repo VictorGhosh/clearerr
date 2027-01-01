@@ -1,6 +1,7 @@
 import requests
 import json
 from settings.config import config
+from backend.util.request_util import test_request
 import logging
 log = logging.getLogger(__name__)
 
@@ -44,6 +45,14 @@ class Seerr_API:
         except requests.exceptions.RequestException as e:
             log.error(f"Error making Seerr DELETE request: {e}")
             return False
+
+    def test_connection(self) -> str | None:
+        '''What is wrong with the connection, None if it works'''
+        # /status would be lighter but it works without a key
+        data, error = test_request(f"{self.base_url}/media", headers=self.headers, params={'take': 1})
+        if not error and 'results' not in data:
+            return "This is not Seerr, check the URL"
+        return error
 
     def get_api_query(self, query, params={}) -> dict | None:
         query = query.strip().lower()

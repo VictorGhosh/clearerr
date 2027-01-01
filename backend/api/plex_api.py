@@ -2,6 +2,7 @@ import os
 import requests
 import json
 from settings.config import config
+from backend.util.request_util import test_request
 import logging
 log = logging.getLogger(__name__)
 
@@ -35,6 +36,17 @@ class Plex_API():
         except json.JSONDecodeError:
             log.error("Invalid JSON returned from Plex.")
             return None
+
+    def test_connection(self) -> str | None:
+        '''What is wrong with the connection, None if it works'''
+        headers = {
+            "X-Plex-Token": self.api_key,
+            "Accept": "application/json"
+        }
+        data, error = test_request(f"{self.base_url}/library/sections", headers=headers)
+        if not error and 'MediaContainer' not in data:
+            return "This is not Plex, check the URL"
+        return error
 
     def get_api_query(self, query, params={}) -> dict | list | None:
         '''

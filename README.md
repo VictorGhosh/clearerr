@@ -33,7 +33,7 @@ A previous iteration relied on users making specially named Jellyfin playlists t
 
 In this iteration the media exemptions are set by a custom built and hosted web interface. The data and images are set by the backend script via an internal SQLite database, while the frontend app updates the exemptions on a similar table. Users can log in and mark or unmark media as exempt or schedule for removal. Media scheduled for removal is put at the top of the queue for automated deletions and will be deleted regardless if left queued for a specified amount of time.
 
- Note this container has no login of its own, in production that is being handled by cloudflare tunnel authentication which supports google oauth. Clearerr uses the email from that login, and only ADMIN_EMAIL can see the connections page. This needs CLOUDFLARE_URL and CLOUDFLARE_AUD to be set. Devices in LOCAL_ADMIN_NETWORK are also admin when they open Clearerr directly, without cloudflare.
+ Note this container has no login of its own, in production that is being handled by cloudflare tunnel authentication which supports google oauth. Clearerr uses the email from that login, and only ADMIN_EMAIL can see and edit the connections page. This needs CLOUDFLARE_URL and CLOUDFLARE_AUD to be set. Devices in LOCAL_ADMIN_NETWORK are also admin when they open Clearerr directly, without cloudflare.
 
 \*The images are from an old version before the ability to schedule removals was added
 <p align="center">
@@ -44,7 +44,11 @@ In this iteration the media exemptions are set by a custom built and hosted web 
 
 ### Usage
 
-The container was built on unraid and can be added and setup using the template, my-Clearerr.xml. It currently only works if your media library has separate sub-directories for movies and tv shows, as is recommended by most arr guides anyway. You can set the names of these sub-directories in the template as well. The folder names in Plex, Sonarr and Radarr must match in order for validation to pass, again this is already recommended by most guides, i.e.
+The container was built on unraid and can be added and setup using the template, my-Clearerr.xml. It currently only works if your media library has separate sub-directories for movies and tv shows, as is recommended by most arr guides anyway. You can set the names of these sub-directories in the template as well.
+
+The connections to Plex, Tautulli, Sonarr, Radarr, Seerr and TMDB are set on the connections page, which needs ADMIN_EMAIL and either the Cloudflare settings or LOCAL_ADMIN_NETWORK in the template. Each one is tested before it is saved. On a new install restart the container after saving them to build the library, otherwise it waits for the next scheduled run. They are saved with their API keys in connections.json next to the database. Connections from an older template still work and are all copied there the first time anything is saved.
+
+The folder names in Plex, Sonarr and Radarr must match in order for validation to pass, again this is already recommended by most guides, i.e.
 
 Plex: path : /data/media → /mnt/user/data/media/
 Sonarr: path : /data/media/tv/ → /mnt/user/data/media/tv/

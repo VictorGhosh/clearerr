@@ -1,6 +1,7 @@
 import requests
 import json
 from settings.config import config
+from backend.util.request_util import test_request
 import logging
 log = logging.getLogger(__name__)
 
@@ -43,6 +44,13 @@ class Radarr_API:
         except requests.exceptions.RequestException as e:
             log.error(f"Error making Radarr DELETE request: {e}")
             return False
+
+    def test_connection(self) -> str | None:
+        '''What is wrong with the connection, None if it works'''
+        data, error = test_request(f"{self.base_url}/system/status", headers=self.headers)
+        if not error and data.get('appName') != "Radarr":
+            return "This is not Radarr, check the URL"
+        return error
 
     def get_api_query(self, query, params={}) -> dict | list | None:
         query = query.strip().lower()

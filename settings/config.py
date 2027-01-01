@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -11,7 +12,7 @@ class Config:
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper() # INFO DEBUG
     LOG_SIZE_MB = int(os.environ.get("LOG_SIZE_MB", "5"))
     
-    # Internal APIs
+    # Internal APIs. only used until they are saved on the connections page
     PLEX_URL = os.environ.get("PLEX_URL") # "http://x.x.x.x:32400"
     PLEX_TOKEN = os.environ.get("PLEX_TOKEN")
 
@@ -48,7 +49,42 @@ class Config:
     # Paths should not be changed
     _LOG_PATH = os.environ.get("_LOG_PATH", str(BASE_DIR / "logs" / "clearerr.log"))
     _DB_PATH = os.environ.get("_DB_PATH", str(BASE_DIR / "db" / "clearerr.db"))
+    _CONNECTIONS_PATH = os.environ.get("_CONNECTIONS_PATH", str(BASE_DIR / "db" / "connections.json"))
     _RULES_PATH = os.environ.get("_RULES_PATH", str(BASE_DIR / "settings" / "rules.yaml"))
     _PATH_TO_MEDIA = os.environ.get("_PATH_TO_MEDIA", "/media") # map /media
+
+    # Everything that is saved on the connections page
+    CONNECTIONS = [
+        "PLEX_URL", "PLEX_TOKEN",
+        "TAUTULLI_URL", "TAUTULLI_KEY",
+        "SONARR_URL", "SONARR_KEY",
+        "RADARR_URL", "RADARR_KEY",
+        "SEERR_URL", "SEERR_KEY",
+        "TMDB_TOKEN",
+    ]
+
+    def __init__(self):
+        if not os.path.exists(self._CONNECTIONS_PATH):
+            return
+        with open(self._CONNECTIONS_PATH) as f:
+            saved = json.load(f)
+        for name in self.CONNECTIONS:
+            if saved.get(name):
+                setattr(self, name, saved[name])
+
+    def save_connections(self, changes: dict) -> None:
+        '''Saves all connections, not only the changes, so the template is not needed after this'''
+        connections = {name: getattr(self, name) for name in self.CONNECTIONS}
+        connections.update(changes)
+
+        # replace it in one step, the backend could be starting right now
+        temp_path = f"{self._CONNECTIONS_PATH}.tmp"
+        with open(temp_path, "w") as f:
+            os.chmod(temp_path, 0o600) # has api keys
+            json.dump(connections, f, indent=4)
+        os.replace(temp_path, self._CONNECTIONS_PATH)
+
+        for name, value in changes.items():
+            setattr(self, name, value)
 
 config = Config()

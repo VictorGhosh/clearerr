@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Request, Depends, HTTPException
+from fastapi import FastAPI, Request, Depends, Form, HTTPException
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 import sqlite3
 import yaml
@@ -10,12 +11,28 @@ from datetime import datetime
 
 from backend.api.cloudflare_api import Cloudflare_API
 from backend.api.os_storage import human_size, OS_Storage
+from backend.api.plex_api import Plex_API
+from backend.api.radarr_api import Radarr_API
+from backend.api.seerr_api import Seerr_API
+from backend.api.sonarr_api import Sonarr_API
+from backend.api.tautulli_api import Tautulli_API
+from backend.api.tmdb_api import Tmdb_API
 from settings.config import config
 
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI()
 cloudflare = Cloudflare_API()
+
+# api class, then the names of its url and key in config. those also need to be in config.CONNECTIONS
+CONNECTIONS = {
+    "Plex": (Plex_API, "PLEX_URL", "PLEX_TOKEN"),
+    "Tautulli": (Tautulli_API, "TAUTULLI_URL", "TAUTULLI_KEY"),
+    "Sonarr": (Sonarr_API, "SONARR_URL", "SONARR_KEY"),
+    "Radarr": (Radarr_API, "RADARR_URL", "RADARR_KEY"),
+    "Seerr": (Seerr_API, "SEERR_URL", "SEERR_KEY"),
+    "TMDB": (Tmdb_API, None, "TMDB_TOKEN"), # url never changes
+}
 
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
@@ -44,6 +61,11 @@ def is_admin(request: Request) -> bool:
 def require_admin(request: Request):
     if not is_admin(request):
         raise HTTPException(status_code=403, detail="Admin only")
+
+def require_htmx(request: Request):
+    '''other websites can send forms here from the browser of the admin, but not with this header'''
+    if "HX-Request" not in request.headers:
+        raise HTTPException(status_code=403, detail="Only works from the Clearerr page")
 
 templates.env.globals["is_admin"] = is_admin
 
@@ -92,6 +114,10 @@ def obfuscate_email(email: str | None) -> str:
 
 @app.get("/")
 def index(request: Request, section: str = ""):
+    # new install, there is no library until the backend has run with working connections
+    if not os.path.exists(config._DB_PATH) or os.path.getsize(config._DB_PATH) == 0:
+        return RedirectResponse(url="/settings/connections")
+
     conn = get_db()
     media = conn.execute("""
         SELECT m.*, e.exempted_at, e.exempted_by, r.queued_at, r.queued_by
@@ -140,15 +166,43 @@ def settings_rules(request: Request):
 @app.get("/settings/connections", dependencies=[Depends(require_admin)])
 def settings_connections(request: Request):
     # never send the keys to the page, only if they are set
-    connections = [
-        {"name": "Plex", "url": config.PLEX_URL, "has_key": bool(config.PLEX_TOKEN)},
-        {"name": "Tautulli", "url": config.TAUTULLI_URL, "has_key": bool(config.TAUTULLI_KEY)},
-        {"name": "Sonarr", "url": config.SONARR_URL, "has_key": bool(config.SONARR_KEY)},
-        {"name": "Radarr", "url": config.RADARR_URL, "has_key": bool(config.RADARR_KEY)},
-        {"name": "Seerr", "url": config.SEERR_URL, "has_key": bool(config.SEERR_KEY)},
-        {"name": "TMDB", "url": "https://api.themoviedb.org", "has_key": bool(config.TMDB_TOKEN)},
-    ]
+    connections = []
+    for name, (api, url_setting, key_setting) in CONNECTIONS.items():
+        connections.append({
+            "name": name,
+            "has_url": url_setting is not None,
+            "url": getattr(config, url_setting) if url_setting else None,
+            "has_key": bool(getattr(config, key_setting)),
+        })
     return templates.TemplateResponse(request=request, name="settings_connections.html", context={"connections": connections})
+
+@app.post("/settings/connections/{name}", dependencies=[Depends(require_admin), Depends(require_htmx)])
+def connection_submit(request: Request, name: str, action: str = Form(), url: str = Form(""), key: str = Form("")):
+    '''test a connection, and save it if the test passed and action is save'''
+    if name not in CONNECTIONS:
+        raise HTTPException(status_code=404, detail="Unknown connection")
+    api, url_setting, key_setting = CONNECTIONS[name]
+
+    # the page does not know the key, empty means it was not changed
+    key = key.strip() or getattr(config, key_setting)
+    url = url.strip().rstrip("/")
+
+    if url_setting and not url:
+        error = "URL is missing"
+    elif not key:
+        error = "API key is missing"
+    elif url_setting:
+        error = api(base_url=url, api_key=key).test_connection()
+    else:
+        error = api(api_key=key).test_connection()
+
+    if action == "save" and not error:
+        changes = {key_setting: key}
+        if url_setting:
+            changes[url_setting] = url
+        config.save_connections(changes)
+
+    return templates.TemplateResponse(request=request, name="partials/connection_result.html", context={"error": error, "action": action})
 
 @app.get("/search")
 def search(request: Request, q: str = "", sort: str = "title", section: str = ""):

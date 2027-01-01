@@ -1,6 +1,7 @@
 import requests
 import json
 from settings.config import config
+from backend.util.request_util import test_request
 import logging
 log = logging.getLogger(__name__)
 
@@ -24,6 +25,11 @@ class Tmdb_API:
         except requests.exceptions.RequestException as e:
             log.error(f"Error making TMDB API request: {e}")
             return None
+
+    def test_connection(self) -> str | None:
+        '''What is wrong with the connection, None if it works'''
+        data, error = test_request(f"{BASE_URL}/authentication", headers=self.headers)
+        return error
 
     def get_poster_url(self, tmdb_id, media_type: str) -> str | None:
         '''media_type should be movie or tv'''

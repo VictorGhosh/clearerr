@@ -1,0 +1,5 @@
+{% if error %}
+<span class="text-error"><i class="fa-solid fa-xmark"></i> {{ error }}{% if action == 'save' %}. Not saved{% endif %}</span>
+{% else %}
+<span class="text-success"><i class="fa-solid fa-check"></i> {{ 'Saved' if action == 'save' else 'Connection works' }}</span>
+{% endif %}

@@ -1,6 +1,7 @@
 import requests
 import json
 from settings.config import config
+from backend.util.request_util import test_request
 import logging
 log = logging.getLogger(__name__)
 
@@ -56,6 +57,15 @@ class Tautulli_API:
             log.error(f"Tautulli response structure error (missing key: {e}).")
             log.error(f"Raw data: {data}")
             return None
+
+    def test_connection(self) -> str | None:
+        '''What is wrong with the connection, None if it works'''
+        data, error = test_request(self.base_url, params={'apikey': self.api_key, 'cmd': 'get_tautulli_info'})
+        if not error and 'response' not in data:
+            return "This is not Tautulli, check the URL"
+        if not error and data['response'].get('result') != 'success':
+            return data['response'].get('message') or "Tautulli returned an error"
+        return error
 
     def get_api_query(self, query, params={}) -> dict | list | None:
         query = query.strip().lower()
