@@ -33,7 +33,7 @@ A previous iteration relied on users making specially named Jellyfin playlists t
 
 In this iteration the media exemptions are set by a custom built and hosted web interface. The data and images are set by the backend script via an internal SQLite database, while the frontend app updates the exemptions on a similar table. Users can log in and mark or unmark media as exempt or schedule for removal. Media scheduled for removal is put at the top of the queue for automated deletions and will be deleted regardless if left queued for a specified amount of time.
 
- Note this container has no front end security at the moment, in production that is being handled by cloudflare tunnel authentication which supports google oauth.
+ Note this container has no login of its own, in production that is being handled by cloudflare tunnel authentication which supports google oauth. Clearerr uses the email from that login, and only ADMIN_EMAIL can see the connections page. This needs CLOUDFLARE_URL and CLOUDFLARE_AUD to be set.
 
 \*The images are from an old version before the ability to schedule removals was added
 <p align="center">

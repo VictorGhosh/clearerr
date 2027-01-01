@@ -31,6 +31,11 @@ class Config:
     RADARR_URL = os.environ.get("RADARR_URL") # "http://x.x.x.x:7878"
     RADARR_KEY = os.environ.get("RADARR_KEY")
 
+    # Cloudflare Access login
+    CLOUDFLARE_URL = os.environ.get("CLOUDFLARE_URL") # "https://yourteam.cloudflareaccess.com"
+    CLOUDFLARE_AUD = os.environ.get("CLOUDFLARE_AUD")
+    ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
+
     # External APIs
     TMDB_TOKEN = os.environ.get("TMDB_TOKEN")
     TMDB_IMAGE_SIZE = os.environ.get("TMDB_IMAGE_SIZE", "w342") # w92, w154, w185, w342, w500, w780, original

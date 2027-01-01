@@ -1,5 +1,6 @@
 requests
 PyYAML
+PyJWT[crypto]
 
 fastapi
 uvicorn

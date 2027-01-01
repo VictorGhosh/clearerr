@@ -48,7 +48,9 @@
         {{ nav_link('/?section=show', 'fa-tv', 'TV Shows', on_library and section == 'show') }}
         {{ nav_link('/stats', 'fa-chart-simple', 'Stats', request.url.path == '/stats') }}
         {{ nav_link('/settings/rules', 'fa-sliders', 'Removal Rules', request.url.path == '/settings/rules') }}
+        {% if is_admin(request) %}
         {{ nav_link('/settings/connections', 'fa-plug', 'Connections', request.url.path == '/settings/connections') }}
+        {% endif %}
     </nav>
 
     <main class="pt-14 lg:pl-52">

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends, HTTPException
 from fastapi.templating import Jinja2Templates
 import sqlite3
 import yaml
@@ -7,12 +7,14 @@ import time
 from pathlib import Path
 from datetime import datetime
 
+from backend.api.cloudflare_api import Cloudflare_API
 from backend.api.os_storage import human_size, OS_Storage
 from settings.config import config
 
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI()
+cloudflare = Cloudflare_API()
 
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
@@ -21,6 +23,20 @@ def datetimeformat(value):
 
 templates.env.filters["datetimeformat"] = datetimeformat
 templates.env.filters["humansize"] = human_size
+
+def get_email(request: Request) -> str | None:
+    # NOTE: Cf-Access-Authenticated-User-Email can be faked by anyone who skips cloudflare, the token can not
+    return cloudflare.get_email(request.headers.get("Cf-Access-Jwt-Assertion"))
+
+def is_admin(request: Request) -> bool:
+    email = get_email(request)
+    return bool(email) and email.lower() == config.ADMIN_EMAIL.strip().lower()
+
+def require_admin(request: Request):
+    if not is_admin(request):
+        raise HTTPException(status_code=403, detail="Admin only")
+
+templates.env.globals["is_admin"] = is_admin
 
 def get_db():
     conn = sqlite3.connect(config._DB_PATH)
@@ -57,7 +73,7 @@ def get_item(conn, rating_key: str):
         WHERE m.rating_key = ?
     """, (rating_key,)).fetchone()
 
-def obfuscate_email(email: str) -> str:
+def obfuscate_email(email: str | None) -> str:
     if not email or email == "unknown":
         return "unknown"
     local = email.split("@")[0]
@@ -112,9 +128,9 @@ def settings_rules(request: Request):
         rules = yaml.safe_load(f)
     return templates.TemplateResponse(request=request, name="settings_rules.html", context={"rules": rules})
 
-@app.get("/settings/connections")
+@app.get("/settings/connections", dependencies=[Depends(require_admin)])
 def settings_connections(request: Request):
-    # NOTE: there is no admin login yet so never send the keys to the page, only if they are set
+    # never send the keys to the page, only if they are set
     connections = [
         {"name": "Plex", "url": config.PLEX_URL, "has_key": bool(config.PLEX_TOKEN)},
         {"name": "Tautulli", "url": config.TAUTULLI_URL, "has_key": bool(config.TAUTULLI_KEY)},
@@ -150,7 +166,7 @@ def exempt_confirm(request: Request, rating_key: str):
 
 @app.post("/exempt/toggle/{rating_key}")
 def exempt_toggle(request: Request, rating_key: str):
-    user = obfuscate_email(request.headers.get("Cf-Access-Authenticated-User-Email", "unknown"))
+    user = obfuscate_email(get_email(request))
     conn = get_db()
     existing = conn.execute("SELECT rating_key FROM exempt WHERE rating_key = ?", (rating_key,)).fetchone()
     if existing:
@@ -171,7 +187,7 @@ def remove_confirm(request: Request, rating_key: str):
 
 @app.post("/remove/{rating_key}")
 def remove_media(request: Request, rating_key: str):
-    user = obfuscate_email(request.headers.get("Cf-Access-Authenticated-User-Email", "unknown"))
+    user = obfuscate_email(get_email(request))
     conn = get_db()
     existing = conn.execute("SELECT rating_key FROM removal_queue WHERE rating_key = ?", (rating_key,)).fetchone()
     if existing:
