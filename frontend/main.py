@@ -90,6 +90,10 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+def has_library() -> bool:
+    '''new install, there is no library until the backend has run with working connections'''
+    return os.path.exists(config._DB_PATH) and os.path.getsize(config._DB_PATH) > 0
+
 def get_seasons(conn) -> dict:
     '''seasons grouped by the rating key of their show'''
     rows = conn.execute("""
@@ -128,11 +132,16 @@ def obfuscate_email(email: str | None) -> str:
         return local[0] + "*" * (len(local) - 1)
     return local[:3] + "*" * (min(len(local) - 5, 5)) + local[-2:]
 
+@app.exception_handler(403)
+def forbidden(request: Request, e: HTTPException):
+    return templates.TemplateResponse(request=request, name="forbidden.html", context={"message": e.detail}, status_code=403)
+
 @app.get("/")
 def index(request: Request, section: str = ""):
-    # new install, there is no library until the backend has run with working connections
-    if not os.path.exists(config._DB_PATH) or os.path.getsize(config._DB_PATH) == 0:
-        return RedirectResponse(url="/settings/connections")
+    if not has_library():
+        if is_admin(request):
+            return RedirectResponse(url="/settings/connections")
+        return templates.TemplateResponse(request=request, name="index.html", context={"media": [], "seasons": {}, "section": section})
 
     conn = get_db()
     media = conn.execute("""
@@ -148,6 +157,9 @@ def index(request: Request, section: str = ""):
 
 @app.get("/stats")
 def stats(request: Request):
+    if not has_library():
+        return RedirectResponse(url="/")
+
     conn = get_db()
     sizes = conn.execute("""
         SELECT media_type, SUM(size) AS total_size, COUNT(*) AS count
