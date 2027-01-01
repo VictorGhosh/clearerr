@@ -54,6 +54,20 @@ Plex: path : /data/media → /mnt/user/data/media/
 Sonarr: path : /data/media/tv/ → /mnt/user/data/media/tv/
 Radarr: path : /data/media/movies/ → /mnt/user/data/media/movies/
 
+The graphs on the stats page are drawn by Grafana at the end of each run and saved as images, so users do not need access to Grafana. Without it the page just has no graphs. To set it up:
+
+1. Add Clearerr to prometheus.yml. The job name has to be clearerr
+```yaml
+  - job_name: "clearerr"
+    static_configs:
+      - targets: ["x.x.x.x:8000"]
+        labels:
+          instance: clearerr
+```
+2. Connect Grafana to the [image renderer](https://grafana.com/docs/grafana/latest/setup-grafana/image-rendering/). Set BROWSER_MIN_WIDTH=500 and BROWSER_MIN_HEIGHT=300 on the renderer or the text in the graphs will be tiny
+3. Import grafana/clearerr.json as a dashboard in Grafana
+4. Make a service account with the Viewer role in Grafana and save its token on the connections page
+
 You can get a TMDB token for free on their website but this will ultimately be an optional backup for fetching image urls if Tautulli becomes unresponsive.
 
 ## Future Features

@@ -32,6 +32,9 @@ class Config:
     RADARR_URL = os.environ.get("RADARR_URL") # "http://x.x.x.x:7878"
     RADARR_KEY = os.environ.get("RADARR_KEY")
 
+    GRAFANA_URL = os.environ.get("GRAFANA_URL") # "http://x.x.x.x:3000"
+    GRAFANA_TOKEN = os.environ.get("GRAFANA_TOKEN")
+
     # Cloudflare Access login
     CLOUDFLARE_URL = os.environ.get("CLOUDFLARE_URL") # "https://yourteam.cloudflareaccess.com"
     CLOUDFLARE_AUD = os.environ.get("CLOUDFLARE_AUD")
@@ -50,6 +53,7 @@ class Config:
     _LOG_PATH = os.environ.get("_LOG_PATH", str(BASE_DIR / "logs" / "clearerr.log"))
     _DB_PATH = os.environ.get("_DB_PATH", str(BASE_DIR / "db" / "clearerr.db"))
     _CONNECTIONS_PATH = os.environ.get("_CONNECTIONS_PATH", str(BASE_DIR / "db" / "connections.json"))
+    _GRAPHS_PATH = os.environ.get("_GRAPHS_PATH", str(BASE_DIR / "db" / "graphs"))
     _RULES_PATH = os.environ.get("_RULES_PATH", str(BASE_DIR / "settings" / "rules.yaml"))
     _PATH_TO_MEDIA = os.environ.get("_PATH_TO_MEDIA", "/media") # map /media
 
@@ -61,6 +65,7 @@ class Config:
         "RADARR_URL", "RADARR_KEY",
         "SEERR_URL", "SEERR_KEY",
         "TMDB_TOKEN",
+        "GRAFANA_URL", "GRAFANA_TOKEN",
     ]
 
     def __init__(self):

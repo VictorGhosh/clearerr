@@ -1,3 +1,4 @@
+import os
 import sys
 import logging
 import yaml
@@ -5,6 +6,7 @@ import yaml
 from time import sleep, time
 from types import SimpleNamespace
 
+from .api.grafana_api import Grafana_API, GRAPHS
 from .api.os_storage import OS_Storage, human_size  # TODO: this should be in storage_obj
 
 from .obj.library_obj import Library
@@ -252,6 +254,34 @@ class Actions:
         log.info(f"{human_size(s.share_used - s2.share_used)}s Cleared - share")
         log.info(f"We're done!")
 
+    @staticmethod
+    def update_graphs() -> None:
+        """Save the Grafana graphs for the stats page. If one fails the last one that worked stays."""
+        if not config.GRAFANA_URL:
+            return
+
+        g = Grafana_API()
+        error = g.test_connection()
+        if error:
+            log.error(f"Graphs not updated, Grafana: {error}")
+            return
+
+        log.info("Waiting 30 seconds for Prometheus to get the new stats...")
+        sleep(30)
+
+        os.makedirs(config._GRAPHS_PATH, exist_ok=True)
+        for name, panel_id in GRAPHS.items():
+            graph = g.get_graph(panel_id)
+            if graph is None:
+                log.error(f"Failed to update graph: {name}")
+                continue
+            # replace it in one step, the page could be loading it right now
+            path = os.path.join(config._GRAPHS_PATH, f"{name}.png")
+            with open(f"{path}.tmp", "wb") as f:
+                f.write(graph)
+            os.replace(f"{path}.tmp", path)
+        log.info("Finished updating graphs")
+
 def main():
     def to_namespace(d):
         if isinstance(d, dict):
@@ -280,4 +310,8 @@ def main():
     Actions.process_storage_results(s)
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        # main stops early when there is nothing to remove or in a dry run
+        Actions.update_graphs()

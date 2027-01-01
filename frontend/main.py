@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request, Depends, Form, HTTPException, Query
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import sqlite3
 import yaml
@@ -11,6 +12,7 @@ from datetime import datetime
 from typing import Literal
 
 from backend.api.cloudflare_api import Cloudflare_API
+from backend.api.grafana_api import Grafana_API, GRAPHS
 from backend.api.os_storage import human_size, OS_Storage
 from backend.api.plex_api import Plex_API
 from backend.api.radarr_api import Radarr_API
@@ -19,6 +21,7 @@ from backend.api.sonarr_api import Sonarr_API
 from backend.api.tautulli_api import Tautulli_API
 from backend.api.tmdb_api import Tmdb_API
 from backend.util.log_util import read_log
+from backend.util.metrics_util import get_metrics
 from settings.config import config
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -26,6 +29,9 @@ LOGS_PER_PAGE = 100
 
 app = FastAPI()
 cloudflare = Cloudflare_API()
+
+# made by the backend, the folder is missing until it has run with Grafana connected
+app.mount("/graphs", StaticFiles(directory=config._GRAPHS_PATH, check_dir=False))
 
 # api class, then the names of its url and key in config. those also need to be in config.CONNECTIONS
 CONNECTIONS = {
@@ -35,6 +41,7 @@ CONNECTIONS = {
     "Radarr": (Radarr_API, "RADARR_URL", "RADARR_KEY"),
     "Seerr": (Seerr_API, "SEERR_URL", "SEERR_KEY"),
     "TMDB": (Tmdb_API, None, "TMDB_TOKEN"), # url never changes
+    "Grafana": (Grafana_API, "GRAFANA_URL", "GRAFANA_TOKEN"),
 }
 
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
@@ -161,10 +168,25 @@ def stats(request: Request):
         {"title": "Disk Free", "value": human_size(disk_free), "desc": None},
     ]
 
+    graphs = []
+    for name in GRAPHS:
+        path = Path(config._GRAPHS_PATH) / f"{name}.png"
+        if path.exists():
+            # the time makes browsers get the new one after each run
+            graphs.append({"title": name.replace("_", " ").title(), "url": f"/graphs/{path.name}?v={int(path.stat().st_mtime)}"})
+
     return templates.TemplateResponse(request=request, name="stats.html", context={
         "stat_tiles": stat_tiles,
+        "graphs": graphs,
         "removals": removals,
     })
+
+@app.get("/metrics")
+def metrics():
+    conn = get_db()
+    data = get_metrics(conn)
+    conn.close()
+    return Response(data, media_type="text/plain; version=0.0.4")
 
 @app.get("/settings/rules")
 def settings_rules(request: Request):

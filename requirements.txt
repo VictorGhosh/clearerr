@@ -1,6 +1,7 @@
 requests
 PyYAML
 PyJWT[crypto]
+prometheus_client
 
 fastapi
 uvicorn
