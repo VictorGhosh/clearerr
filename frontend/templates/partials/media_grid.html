@@ -24,8 +24,9 @@
 </div>
 {% endmacro %}
 
-{% macro link(url, label) %}
-<a href="{{ url }}" target="_blank" rel="noopener" class="tag bg-base-300 hover:bg-primary">{{ label }}</a>
+{# app is the same page in the mobile app, see the script in index.html #}
+{% macro link(url, label, app=none) %}
+<a href="{{ url }}" {% if app %}data-app="{{ app }}"{% endif %} target="_blank" rel="noopener" class="tag bg-base-300 hover:bg-primary">{{ label }}</a>
 {% endmacro %}
 
 {% for media_type, label in [('movie', 'Movies'), ('show', 'TV Shows')] if not section or section == media_type %}
@@ -50,7 +51,9 @@
                 <p class="text-xs text-base-content/50">{{ item.size | humansize or 'Unknown size' }}</p>
                 <div class="mt-1">
                     {% if plex_id %}
-                    {{ link('https://app.plex.tv/desktop/#!/server/' ~ plex_id ~ '/details?key=%2Flibrary%2Fmetadata%2F' ~ item.rating_key, 'Plex') }}
+                    {% set key = '%2Flibrary%2Fmetadata%2F' ~ item.rating_key %}
+                    {{ link('https://app.plex.tv/desktop/#!/server/' ~ plex_id ~ '/details?key=' ~ key, 'Plex',
+                        'plex://libraries/' ~ plex_id ~ '/unmatched/' ~ ('tv/' if media_type == 'show' else '') ~ key) }}
                     {% endif %}
                     {% if jellyfin_url %}
                     {# clearerr does not know the ids in jellyfin, so search for the title #}

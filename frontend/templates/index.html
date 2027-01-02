@@ -33,4 +33,25 @@
 <div id="media-grid">
     {% include "partials/media_grid.html" %}
 </div>
+<script>
+    // phones and tablets try the app first, then the website
+    document.addEventListener('click', e => {
+        const link = e.target.closest('a[data-app]')
+        const android = navigator.userAgent.includes('Android')
+        // ipads say they are a mac
+        const apple = /iPhone|iPad|Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1
+        if (!link || !(android || apple)) return
+        e.preventDefault()
+
+        if (android) {
+            location.href = link.dataset.app.replace('plex:', 'intent:')
+                + `#Intent;scheme=plex;package=com.plexapp.android;S.browser_fallback_url=${encodeURIComponent(link.href)};end`
+        } else {
+            // there is no way to ask if the app is installed, so wait to see if it opens
+            const fallback = setTimeout(() => location.href = link.href, 2500)
+            document.addEventListener('visibilitychange', () => clearTimeout(fallback), { once: true })
+            location.href = link.dataset.app
+        }
+    })
+</script>
 {% endblock %}
