@@ -3,7 +3,7 @@
   <Name>Clearerr</Name>
   <Repository>mold1989/clearerr:latest</Repository>
   <Registry>https://hub.docker.com/r/mold1989/clearerr/</Registry>
-  <Network></Network>
+  <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
