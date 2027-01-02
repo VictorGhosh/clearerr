@@ -59,8 +59,13 @@
         "definition": "label_values(container_last_seen{name=~\"(?i).*clearerr.*\"}, name)",
         "refresh": 2,
         "sort": 1,
-        "includeAll": false,
-        "multi": false
+        "includeAll": true,
+        "multi": false,
+        "allValue": "(?i).*clearerr.*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
       },
       {
         "name": "server",
@@ -254,7 +259,7 @@
       },
       "targets": [
         {
-          "expr": "max(container_start_time_seconds{name=\"$container\"}) * 1000",
+          "expr": "max(container_start_time_seconds{name=~\"$container\"}) * 1000",
           "legendFormat": "",
           "datasource": {
             "type": "prometheus",
@@ -655,7 +660,7 @@
       },
       "targets": [
         {
-          "expr": "sum(count_over_time({$log_label=\"$container\"} |~ \"^(ERROR|CRITICAL) \" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({$log_label=~\"$container\"} |~ \"^(ERROR|CRITICAL)[ :]\" [$__range])) or vector(0)",
           "legendFormat": "",
           "datasource": {
             "type": "loki",
@@ -1485,8 +1490,8 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(container_cpu_usage_seconds_total{name=\"$container\"}[$__rate_interval]))",
-          "legendFormat": "CPU",
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"$container\"}[$__rate_interval]))",
+          "legendFormat": "{{name}}",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -1506,31 +1511,18 @@
             "showPoints": "never",
             "axisBorderShow": false
           },
-          "min": 0
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "CPU"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
+          "min": 0,
+          "color": {
+            "mode": "palette-classic-by-name"
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": false
+          "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
@@ -1555,8 +1547,8 @@
       },
       "targets": [
         {
-          "expr": "sum(container_memory_working_set_bytes{name=\"$container\"})",
-          "legendFormat": "Memory",
+          "expr": "sum by (name) (container_memory_working_set_bytes{name=~\"$container\"})",
+          "legendFormat": "{{name}}",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
@@ -1576,31 +1568,18 @@
             "showPoints": "never",
             "axisBorderShow": false
           },
-          "min": 0
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Memory"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
+          "min": 0,
+          "color": {
+            "mode": "palette-classic-by-name"
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": false
+          "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
@@ -1624,7 +1603,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(container_network_receive_bytes_total{name=\"$container\"}[$__rate_interval]))",
+          "expr": "sum(rate(container_network_receive_bytes_total{name=~\"$container\"}[$__rate_interval]))",
           "legendFormat": "Received",
           "datasource": {
             "type": "prometheus",
@@ -1635,7 +1614,7 @@
           "refId": "A"
         },
         {
-          "expr": "sum(rate(container_network_transmit_bytes_total{name=\"$container\"}[$__rate_interval]))",
+          "expr": "sum(rate(container_network_transmit_bytes_total{name=~\"$container\"}[$__rate_interval]))",
           "legendFormat": "Sent",
           "datasource": {
             "type": "prometheus",
@@ -1943,7 +1922,7 @@
       },
       "targets": [
         {
-          "expr": "sum(count_over_time({$log_label=\"$container\"} |~ \"^(ERROR|CRITICAL) \" [$__auto]))",
+          "expr": "sum(count_over_time({$log_label=~\"$container\"} |~ \"^(ERROR|CRITICAL)[ :]\" [$__auto]))",
           "legendFormat": "Errors",
           "datasource": {
             "type": "loki",
@@ -1953,7 +1932,7 @@
           "refId": "A"
         },
         {
-          "expr": "sum(count_over_time({$log_label=\"$container\"} |~ \"^WARNING \" [$__auto]))",
+          "expr": "sum(count_over_time({$log_label=~\"$container\"} |~ \"^WARNING[ :]\" [$__auto]))",
           "legendFormat": "Warnings",
           "datasource": {
             "type": "loki",
@@ -2022,7 +2001,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "timeFrom": "24h"
     },
     {
       "id": 52,
@@ -2040,7 +2020,7 @@
       },
       "targets": [
         {
-          "expr": "{$log_label=\"$container\"} !~ `\"(GET|POST) .* HTTP/` |~ `(?i)$search` | line_format `{{ regexReplaceAll \"(?i)(token|api_?key)=[^&\\\\s]+\" __line__ \"${1}=***\" }}`",
+          "expr": "{$log_label=~\"$container\"} !~ `\"(GET|POST) .* HTTP/` |~ `(?i)$search` | line_format `{{ regexReplaceAll \"(?i)(token|api_?key)=[^&\\\\s]+\" __line__ \"${1}=***\" }}`",
           "legendFormat": "",
           "datasource": {
             "type": "loki",
@@ -2051,7 +2031,9 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "noValue": "No logs"
+        },
         "overrides": []
       },
       "options": {
@@ -2064,6 +2046,7 @@
         "showLabels": false,
         "showCommonLabels": false
       },
+      "timeFrom": "24h",
       "description": "Without the page requests"
     }
   ]
