@@ -6,8 +6,8 @@ BACKGROUND = "#2a2a2a" # same as the panels on the page
 GRID = "#3a3a3a"
 TEXT = "#cccccc"
 
-def draw_graph(path: str, title: str, lines: list, stacked: bool) -> None:
-    '''Save a graph as a png. Each line has a label, a color and its values in bytes by timestamp'''
+def draw_graph(path: str, title: str, lines: list) -> None:
+    '''Save a stacked graph as a png. Each line has a label, a color and its values in bytes by timestamp'''
     fig = Figure(figsize=(5, 3), dpi=200, facecolor=BACKGROUND, layout="constrained")
     ax = fig.subplots()
     ax.set_facecolor(BACKGROUND)
@@ -16,14 +16,13 @@ def draw_graph(path: str, title: str, lines: list, stacked: bool) -> None:
     for label, color, values in lines:
         times = [datetime.fromtimestamp(t) for t in values]
         sizes = [v / 1024 ** 4 for v in values.values()]
-        if stacked:
+        if label != "Target":
             base = [bottom.get(t, 0) for t in values]
             sizes = [s + b for s, b in zip(sizes, base)]
             ax.fill_between(times, base, sizes, color=color, alpha=0.3, linewidth=0)
             bottom = dict(zip(values, sizes))
         ax.plot(times, sizes, color=color, linewidth=1.3, label=label, linestyle="--" if label == "Target" else "-")
-    if stacked:
-        ax.set_ylim(bottom=0)
+    ax.set_ylim(bottom=0)
 
     # start at the first value, prometheus may not go back far yet
     start = datetime.fromtimestamp(min(min(values) for _, _, values in lines))

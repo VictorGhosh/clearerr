@@ -15,7 +15,7 @@
 
 {% if graphs %}
 <h2 class="legend">History</h2>
-<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-8">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
     {% for graph in graphs %}
     <img src="{{ graph.url }}" alt="{{ graph.title }} graph" class="w-full shadow-md">
     {% endfor %}

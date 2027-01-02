@@ -1161,7 +1161,7 @@
     },
     {
       "id": 1,
-      "title": "Free Space",
+      "title": "Storage",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -1170,111 +1170,7 @@
       "gridPos": {
         "x": 0,
         "y": 17,
-        "w": 8,
-        "h": 9
-      },
-      "targets": [
-        {
-          "expr": "clearerr_disk_free_bytes{job=\"$job\"}",
-          "legendFormat": "Free",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "instant": false,
-          "range": true,
-          "refId": "A"
-        },
-        {
-          "expr": "clearerr_target_free_bytes{job=\"$job\"}",
-          "legendFormat": "Target",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "instant": false,
-          "range": true,
-          "refId": "B"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "never",
-            "axisBorderShow": false
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Free"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Target"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9c9c9c"
-                }
-              },
-              {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    10,
-                    10
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 2,
-      "title": "Library Size",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 17,
-        "w": 8,
+        "w": 16,
         "h": 9
       },
       "targets": [
@@ -1299,6 +1195,39 @@
           "instant": false,
           "range": true,
           "refId": "B"
+        },
+        {
+          "expr": "clamp_min(clearerr_disk_used_bytes{job=\"$job\"} - on(job) sum by (job) (clearerr_library_size_bytes{job=\"$job\"}), 0)",
+          "legendFormat": "Other",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "instant": false,
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "expr": "clearerr_disk_free_bytes{job=\"$job\"}",
+          "legendFormat": "Free",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "instant": false,
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "expr": "clearerr_disk_total_bytes{job=\"$job\"} - clearerr_target_free_bytes{job=\"$job\"}",
+          "legendFormat": "Target",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "instant": false,
+          "range": true,
+          "refId": "E"
         }
       ],
       "fieldConfig": {
@@ -1347,6 +1276,71 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#a56de2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Free"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Target"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#cccccc"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -1360,7 +1354,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Media gets removed when the used space is over the target line"
     },
     {
       "id": 3,

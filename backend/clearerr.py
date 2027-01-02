@@ -28,13 +28,13 @@ log.info("Required pyhton libraries loaded")
 GRAPH_DAYS = 30
 # label, color and prometheus query of each line
 GRAPHS = {
-    "free_space": [
-        ("Free", "#338ced", 'clearerr_disk_free_bytes{job="clearerr"}'),
-        ("Target", "#9c9c9c", 'clearerr_target_free_bytes{job="clearerr"}'),
-    ],
-    "library_size": [
+    "storage": [
         ("Movies", "#338ced", 'clearerr_library_size_bytes{job="clearerr", type="movie"}'),
         ("Shows", "#e76624", 'clearerr_library_size_bytes{job="clearerr", type="show"}'),
+        ("Other", "#a56de2", 'clamp_min(clearerr_disk_used_bytes{job="clearerr"} - on(job) sum by (job) (clearerr_library_size_bytes{job="clearerr"}), 0)'),
+        ("Free", "#00a888", 'clearerr_disk_free_bytes{job="clearerr"}'),
+        # media gets removed when the used space is over this line
+        ("Target", "#cccccc", 'clearerr_disk_total_bytes{job="clearerr"} - clearerr_target_free_bytes{job="clearerr"}'),
     ],
     "total_removed": [
         ("Cleanup", "#00a888", 'clearerr_removed_bytes{job="clearerr", trigger="storage_cleanup"}'),
@@ -284,10 +284,11 @@ class Actions:
 
         os.makedirs(config._GRAPHS_PATH, exist_ok=True)
         p = Prometheus_API()
+        end = int(time()) # same for all lines or they can't be stacked
         for name, lines in GRAPHS.items():
             data = []
             for label, color, query in lines:
-                values = p.get_history(query, GRAPH_DAYS)
+                values = p.get_history(query, end, GRAPH_DAYS)
                 if values:
                     data.append((label, color, values))
             if len(data) < len(lines):
@@ -296,8 +297,14 @@ class Actions:
 
             # replace it in one step, the page could be loading it right now
             path = os.path.join(config._GRAPHS_PATH, f"{name}.png")
-            draw_graph(f"{path}.tmp", name.replace("_", " ").title(), data, stacked=name != "free_space")
+            draw_graph(f"{path}.tmp", name.replace("_", " ").title(), data)
             os.replace(f"{path}.tmp", path)
+
+        # from older versions, both are in the storage graph now
+        for name in ["free_space", "library_size"]:
+            path = os.path.join(config._GRAPHS_PATH, f"{name}.png")
+            if os.path.exists(path):
+                os.remove(path)
         log.info("Finished updating graphs")
 
 def main():

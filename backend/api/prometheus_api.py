@@ -1,5 +1,4 @@
 import requests
-import time
 from settings.config import config
 from backend.util.request_util import test_request
 import logging
@@ -38,10 +37,9 @@ class Prometheus_API:
             return "Prometheus has no Clearerr stats yet, add Clearerr to prometheus.yml"
         return None
 
-    def get_history(self, query, days) -> dict:
+    def get_history(self, query, end, days) -> dict:
         '''Values of one stat by their timestamp, oldest first. Empty if there are none'''
-        now = int(time.time())
-        params = {'query': query, 'start': now - days * 24 * 3600, 'end': now, 'step': '5m'}
+        params = {'query': query, 'start': end - days * 24 * 3600, 'end': end, 'step': '5m'}
         result = self._get_resp("/query_range", params=params)
         if not result:
             return {}

@@ -10,6 +10,10 @@ def get_metrics(conn, rules: dict, connections: dict) -> bytes:
 
     library_size = Gauge("clearerr_library_size_bytes", "Size of the library", ["type"], registry=registry)
     library_items = Gauge("clearerr_library_items", "Items in the library", ["type"], registry=registry)
+    # the graphs need both, even if there are only movies
+    for media_type in ["movie", "show"]:
+        library_size.labels(media_type).set(0)
+        library_items.labels(media_type).set(0)
     for media_type, size, count in conn.execute("SELECT media_type, SUM(size), COUNT(*) FROM media GROUP BY media_type"):
         library_size.labels(media_type).set(size or 0)
         library_items.labels(media_type).set(count)
