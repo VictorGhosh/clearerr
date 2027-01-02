@@ -159,7 +159,7 @@ class Library():
         
         def update_from_tautulli_helper(media, t_dat) -> None:
             try:
-                t_last_watched = t_dat['data'][0]['started'] # was date before started
+                t_last_watched = t_dat['data'][0]['date'] # newest play, started is the first when plays are grouped
             except (IndexError, TypeError):
                 # tautulli has no record, validate plex agrees otherwise there is a problem
                 if media.last_watched is not None:
