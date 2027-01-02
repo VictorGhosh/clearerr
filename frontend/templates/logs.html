@@ -1,37 +1,41 @@
 {% extends "base.html" %}
 {% set title = "Logs" %}
-{% set level_colors = {'DEBUG': 'text-base-content/50', 'INFO': 'text-primary', 'WARNING': 'text-warning', 'ERROR': 'text-error', 'CRITICAL': 'text-error'} %}
+{% set level_icons = {'DEBUG': 'fa-circle-info text-[#808080]', 'INFO': 'fa-circle-info text-[#1e90ff]', 'WARNING': 'fa-circle-exclamation text-warning', 'ERROR': 'fa-bug text-error', 'CRITICAL': 'fa-bug text-error'} %}
 
 {% block toolbar %}
-<form action="/logs" class="h-12 px-4 lg:px-6 bg-base-100/50 flex items-center justify-end gap-2">
-    <select name="name" aria-label="Log" class="select select-sm bg-transparent" onchange="this.form.submit()">
-        {% for value, label in [('clearerr', 'Clearerr'), ('removals', 'Removals'), ('exemptions', 'Exemptions')] %}
-        <option value="{{ value }}" {% if value == name %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-    </select>
-    <i class="fa-solid fa-filter"></i>
-    <select name="level" aria-label="Level" class="select select-sm bg-transparent" onchange="this.form.submit()">
-        {% for value, label in [('', 'All'), ('INFO', 'Info'), ('WARNING', 'Warning'), ('ERROR', 'Error'), ('DEBUG', 'Debug')] %}
-        <option value="{{ value }}" {% if value == level %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-    </select>
+<form action="/logs" class="toolbar">
+    <button class="tool"><i class="fa-solid fa-rotate"></i><span>Refresh</span></button>
+    <label class="tool ml-auto"><i class="fa-solid fa-file-lines"></i><span>Log</span>
+        <select name="name" aria-label="Log" onchange="this.form.submit()">
+            {% for value, label in [('clearerr', 'Clearerr'), ('removals', 'Removals'), ('exemptions', 'Exemptions')] %}
+            <option value="{{ value }}" {% if value == name %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label class="tool"><i class="fa-solid fa-filter"></i><span>Filter</span>
+        <select name="level" aria-label="Level" onchange="this.form.submit()">
+            {% for value, label in [('', 'All'), ('INFO', 'Info'), ('WARNING', 'Warning'), ('ERROR', 'Error'), ('DEBUG', 'Debug')] %}
+            <option value="{{ value }}" {% if value == level %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </label>
 </form>
 {% endblock %}
 
 {% block content %}
 <div class="overflow-x-auto">
-    <table class="table table-sm">
+    <table class="table">
         <thead>
             <tr>
-                <th>Level</th>
+                <th></th>
                 <th>Time</th>
                 <th>Message</th>
             </tr>
         </thead>
         <tbody>
             {% for entry in entries %}
-            <tr class="hover">
-                <td class="align-top {{ level_colors[entry.level] }}">{{ entry.level | capitalize }}</td>
+            <tr>
+                <td class="align-top"><i class="fa-solid {{ level_icons[entry.level] }}" title="{{ entry.level | capitalize }}"></i></td>
                 <td class="align-top whitespace-nowrap">{{ entry.time }}</td>
                 <td class="w-full align-top [overflow-wrap:anywhere]">
                     {% if entry.details or entry.message | length > 300 %}
@@ -55,8 +59,8 @@
 </div>
 
 <div class="flex items-center justify-center gap-4 mt-4">
-    {% if page > 1 %}<a class="btn btn-sm" href="/logs?name={{ name }}&level={{ level | urlencode }}&page={{ page - 1 }}">Newer</a>{% endif %}
-    {% if page > 1 or has_older %}<span class="text-sm">Page {{ page }}</span>{% endif %}
-    {% if has_older %}<a class="btn btn-sm" href="/logs?name={{ name }}&level={{ level | urlencode }}&page={{ page + 1 }}">Older</a>{% endif %}
+    {% if page > 1 %}<a aria-label="Newer" class="hover:text-primary" href="/logs?name={{ name }}&level={{ level | urlencode }}&page={{ page - 1 }}"><i class="fa-solid fa-backward"></i></a>{% endif %}
+    {% if page > 1 or has_older %}<span>Page {{ page }}</span>{% endif %}
+    {% if has_older %}<a aria-label="Older" class="hover:text-primary" href="/logs?name={{ name }}&level={{ level | urlencode }}&page={{ page + 1 }}"><i class="fa-solid fa-forward"></i></a>{% endif %}
 </div>
 {% endblock %}

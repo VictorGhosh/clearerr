@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from ipaddress import ip_address, ip_network
 from pathlib import Path
 from threading import Thread
-from datetime import datetime, time as dt_time
+from datetime import datetime, timedelta, time as dt_time
 from typing import Literal
 
 from backend.api.cloudflare_api import Cloudflare_API
@@ -83,11 +83,15 @@ templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 def datetimeformat(value):
     return datetime.fromtimestamp(value).strftime("%m-%d-%y")
 
+def duration(seconds):
+    return str(timedelta(seconds=int(seconds)))
+
 def runtime(value):
     return datetime.fromtimestamp(value).strftime("%m-%d-%y %I:%M %p")
 
 templates.env.filters["datetimeformat"] = datetimeformat
 templates.env.filters["runtime"] = runtime
+templates.env.filters["duration"] = duration
 templates.env.filters["humansize"] = human_size
 
 def is_local_admin(request: Request) -> bool:
@@ -200,6 +204,7 @@ def run_status(request: Request, running: bool, error: str | None = None):
         "dry_run": get_rules()["goal"]["dry_run"],
         "last_run": get_last_run(),
         "next_run": get_next_run(),
+        "every_hours": config.RUN_EVERY_HOURS,
         "cron": config.BACKEND_CRON,
     })
 
@@ -273,6 +278,10 @@ def runs(request: Request):
 def runs_status(request: Request):
     return run_status(request, is_running())
 
+@app.get("/runs/confirm", dependencies=[Depends(require_admin)])
+def runs_confirm(request: Request):
+    return templates.TemplateResponse(request=request, name="partials/run_confirm.html", context={"dry_run": get_rules()["goal"]["dry_run"]})
+
 @app.post("/runs/start", dependencies=[Depends(require_admin), Depends(require_htmx)])
 def runs_start(request: Request, dry_run: bool = Form()):
     # rules.yaml could have changed after the admin confirmed
@@ -305,12 +314,13 @@ def settings_connections(request: Request):
             "url": getattr(config, url_setting) if url_setting else None,
             "needs_key": key_setting is not None,
             "has_key": bool(key_setting and getattr(config, key_setting)),
+            "is_set": all(getattr(config, setting) for setting in (url_setting, key_setting) if setting),
         })
     return templates.TemplateResponse(request=request, name="settings_connections.html", context={"connections": connections})
 
 @app.post("/settings/connections/{name}", dependencies=[Depends(require_admin), Depends(require_htmx)])
 def connection_submit(request: Request, name: str, action: str = Form(), url: str = Form(""), key: str = Form("")):
-    '''test a connection, and save it if the test passed and action is save'''
+    '''test a connection, and save it if the test passed and action is save. action is check for the label on a card'''
     if name not in CONNECTIONS:
         raise HTTPException(status_code=404, detail="Unknown connection")
     api, url_setting, key_setting = CONNECTIONS[name]
@@ -330,6 +340,7 @@ def connection_submit(request: Request, name: str, action: str = Form(), url: st
 
     if action == "save" and not error:
         config.save_connections(changes)
+        return Response(headers={"HX-Refresh": "true"}) # closes the window and shows the new card
 
     return templates.TemplateResponse(request=request, name="partials/connection_result.html", context={"error": error, "action": action})
 

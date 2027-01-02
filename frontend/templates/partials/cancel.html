@@ -1,0 +1,5 @@
+{% if "HX-Request" in request.headers %}
+<button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+{% else %}
+<a href="/" class="btn">Cancel</a>
+{% endif %}

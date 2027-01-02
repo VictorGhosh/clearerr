@@ -2,10 +2,10 @@
 {% set title = "Stats" %}
 
 {% block content %}
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Library</h2>
+<h2 class="legend">Library</h2>
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
     {% for tile in stat_tiles %}
-    <div class="bg-base-100 shadow-md p-4">
+    <div class="bg-[#333] rounded-[3px] shadow-[0_0_10px_1px_#111] p-4">
         <div class="text-sm text-base-content/50">{{ tile.title }}</div>
         <div class="text-xl">{{ tile.value }}</div>
         {% if tile.desc %}<div class="text-xs text-base-content/50">{{ tile.desc }}</div>{% endif %}
@@ -14,7 +14,7 @@
 </div>
 
 {% if graphs %}
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">History</h2>
+<h2 class="legend">History</h2>
 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-8">
     {% for graph in graphs %}
     <img src="{{ graph.url }}" alt="{{ graph.title }} graph" class="w-full shadow-md">
@@ -22,7 +22,7 @@
 </div>
 {% endif %}
 
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Recent Removals</h2>
+<h2 class="legend">Recent Removals</h2>
 <div class="overflow-x-auto">
     <table class="table">
         <thead>
@@ -36,7 +36,7 @@
         </thead>
         <tbody>
             {% for item in removals %}
-            <tr class="hover">
+            <tr>
                 <td>{{ item.title }}</td>
                 <td>{{ item.media_type | capitalize }}</td>
                 <td>{{ item.size | humansize }}</td>

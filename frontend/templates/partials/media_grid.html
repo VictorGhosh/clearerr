@@ -1,5 +1,9 @@
+{% macro confirm_link(action, item, label, style) %}
+<a href="/{{ action }}/confirm/{{ item.rating_key }}" hx-get="/{{ action }}/confirm/{{ item.rating_key }}" hx-target="#window" class="btn {{ style }} flex-1 px-1">{{ label }}</a>
+{% endmacro %}
+
 {# show is only set for seasons, they can not be removed or exempted again if their show already is #}
-{% macro actions(item, size, show=none) %}
+{% macro actions(item, size='', show=none) %}
 {% if item.exempted_at %}
 <p class="text-xs text-success mt-1">Exempt by {{ item.exempted_by }} since {{ item.exempted_at | datetimeformat }}</p>
 {% endif %}
@@ -8,14 +12,14 @@
 {% endif %}
 <div class="flex gap-1 mt-2">
     {% if item.queued_at %}
-    <a href="/remove/confirm/{{ item.rating_key }}" class="btn {{ size }} btn-warning flex-1 px-1">Cancel Remove</a>
+    {{ confirm_link('remove', item, 'Cancel Remove', size ~ ' btn-warning') }}
     {% elif not item.exempted_at and not show.queued_at %}
-    <a href="/remove/confirm/{{ item.rating_key }}" class="btn {{ size }} flex-1 px-1 hover:btn-error">Remove</a>
+    {{ confirm_link('remove', item, 'Remove', size) }}
     {% endif %}
     {% if item.exempted_at %}
-    <a href="/exempt/confirm/{{ item.rating_key }}" class="btn {{ size }} flex-1 px-1 hover:btn-success">Unexempt</a>
+    {{ confirm_link('exempt', item, 'Unexempt', size) }}
     {% elif not item.queued_at and not show.exempted_at %}
-    <a href="/exempt/confirm/{{ item.rating_key }}" class="btn {{ size }} flex-1 px-1 hover:btn-success">Exempt</a>
+    {{ confirm_link('exempt', item, 'Exempt', size) }}
     {% endif %}
 </div>
 {% endmacro %}
@@ -23,12 +27,12 @@
 {% for media_type, label in [('movie', 'Movies'), ('show', 'TV Shows')] if not section or section == media_type %}
 {% set items = media | selectattr('media_type', 'equalto', media_type) | list %}
 <details open class="mb-8">
-    <summary class="cursor-pointer text-xl border-b border-base-300 pb-2 mb-4">
+    <summary class="legend cursor-pointer">
         {{ label }} <span class="text-sm text-base-content/50">{{ items | length }}</span>
     </summary>
     <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4 items-start">
         {% for item in items %}
-        <div class="bg-base-100 shadow-md">
+        <div class="bg-base-100 shadow-[0_0_10px_1px_#111]">
             {% if item.poster_url %}
             <img src="{{ item.poster_url }}" alt="" loading="lazy" class="aspect-[2/3] w-full object-cover" />
             {% else %}
@@ -36,11 +40,11 @@
                 <i class="fa-solid {% if media_type == 'movie' %}fa-film{% else %}fa-tv{% endif %}"></i>
             </div>
             {% endif %}
-            <div class="h-1.5 {% if item.queued_at %}bg-error{% elif item.exempted_at %}bg-success{% else %}bg-primary{% endif %}"></div>
+            <div class="h-[5px] {% if item.queued_at %}bg-error{% elif item.exempted_at %}bg-success{% else %}bg-primary{% endif %}"></div>
             <div class="p-2 text-center">
                 <h2 class="text-sm truncate" title="{{ item.title }}">{{ item.title }}</h2>
                 <p class="text-xs text-base-content/50">{{ item.size | humansize or 'Unknown size' }}</p>
-                {{ actions(item, 'btn-sm') }}
+                {{ actions(item) }}
                 {% if media_type == 'show' %}
                 <details class="mt-2 text-left">
                     <summary class="text-xs cursor-pointer">Seasons</summary>

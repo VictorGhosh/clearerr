@@ -6,73 +6,79 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link href="https://cdn.jsdelivr.net/npm/daisyui@4/dist/full.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    {% for weight in [300, 400, 700] %}
+    <link href="https://cdn.jsdelivr.net/npm/@fontsource/roboto@5/{{ weight }}.css" rel="stylesheet">
+    {% endfor %}
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/htmx.org@2"></script>
-    <style>
-        /* sonarr and radarr dark greys. daisyui wants oklch values */
-        [data-theme=clearerr] {
-            color-scheme: dark;
-            --b1: 28.5% 0 0;     /* #2a2a2a header, sidebar, panels */
-            --b2: 24.4% 0 0;     /* #202020 page */
-            --b3: 34.8% 0 0;     /* #3a3a3a borders, active link */
-            --bc: 84.5% 0 0;     /* #cccccc text */
-            --n: 34.8% 0 0;
-            --nc: 84.5% 0 0;
-            --p: 65.3% 0.186 276;
-            --su: 71.3% 0.202 146;
-            --er: 65.2% 0.197 24;
-            --wa: 79.3% 0.171 71;
-            --rounded-box: 0.25rem;
-            --rounded-btn: 0.25rem;
-        }
-    </style>
+    <style>{% include "style.css" %}</style>
 </head>
 <body class="min-h-screen bg-base-200 text-base-content">
     {% set admin = is_admin(request) %}
-    {% macro nav_link(url, icon, label, active) %}
-    <a href="{{ url }}" class="flex items-center gap-3 px-5 py-3 border-l-4 {% if active %}border-primary bg-base-300 text-primary{% else %}border-transparent hover:text-primary{% endif %}">
-        <i class="fa-solid {{ icon }} w-5 text-center"></i>{{ label }}
-    </a>
+    {% set path = request.url.path %}
+
+    {# links are the pages below it, they only show when one of them is open #}
+    {% macro nav_group(url, icon, label, active, links=[]) %}
+    <div class="nav-group {% if active %}active{% endif %}">
+        <a href="{{ url }}" class="nav-link {% if active and not links | selectattr(2) | list %}active{% endif %}"><i class="fa-solid {{ icon }}"></i>{{ label }}</a>
+        {% if active %}
+        {% for link_url, link_label, link_active in links %}
+        <a href="{{ link_url }}" class="nav-link child {% if link_active %}active{% endif %}">{{ link_label }}</a>
+        {% endfor %}
+        {% endif %}
+    </div>
     {% endmacro %}
 
-    <header class="fixed top-0 inset-x-0 z-20 h-14 bg-base-100 border-b border-base-300 flex items-center gap-4 px-4">
-        <button class="lg:hidden text-xl" aria-label="Menu" onclick="document.getElementById('sidebar').classList.toggle('hidden')">
+    <header class="fixed top-0 inset-x-0 z-20 h-[60px] bg-base-100 text-white flex items-center gap-4 px-5">
+        <a href="/" class="md:w-[174px] text-xl font-bold">Clearerr</a>
+        <button class="md:hidden text-lg" aria-label="Menu" onclick="document.getElementById('sidebar').classList.toggle('hidden')">
             <i class="fa-solid fa-bars"></i>
         </button>
-        <a href="/" class="lg:w-44 text-xl font-bold">Clearerr</a>
         {% block header %}{% endblock %}
+        {% if has_admin_login(request) %}
+        <form method="post" action="/view-as-user" class="ml-auto">
+            {% if admin %}
+            <button title="View as User" aria-label="View as User" class="w-[30px] hover:text-primary"><i class="fa-solid fa-user"></i></button>
+            {% else %}
+            <button class="btn btn-warning">Back to admin</button>
+            {% endif %}
+        </form>
+        {% endif %}
     </header>
 
-    <nav id="sidebar" class="hidden lg:block fixed top-14 bottom-0 left-0 z-10 w-52 bg-base-100 overflow-y-auto">
-        {% set on_library = request.url.path == '/' %}
-        {{ nav_link('/', 'fa-play', 'Library', on_library and not section) }}
-        {{ nav_link('/?section=movie', 'fa-film', 'Movies', on_library and section == 'movie') }}
-        {{ nav_link('/?section=show', 'fa-tv', 'TV Shows', on_library and section == 'show') }}
-        {{ nav_link('/stats', 'fa-chart-simple', 'Stats', request.url.path == '/stats') }}
-        {{ nav_link('/settings/rules', 'fa-sliders', 'Removal Rules', request.url.path == '/settings/rules') }}
+    <nav id="sidebar" class="hidden md:block fixed top-[60px] bottom-0 left-0 z-10 w-[210px] bg-base-100 overflow-y-auto">
+        {{ nav_group('/', 'fa-play', 'Library', path == '/', [
+            ('/?section=movie', 'Movies', section == 'movie'),
+            ('/?section=show', 'TV Shows', section == 'show'),
+        ]) }}
+        {{ nav_group('/stats', 'fa-chart-simple', 'Stats', path == '/stats') }}
+        {% set rules_link = ('/settings/rules', 'Removal Rules', path == '/settings/rules') %}
         {% if admin %}
-        {{ nav_link('/settings/connections', 'fa-plug', 'Connections', request.url.path == '/settings/connections') }}
-        {{ nav_link('/runs', 'fa-clock', 'Runs', request.url.path == '/runs') }}
-        {{ nav_link('/logs', 'fa-file-lines', 'Logs', request.url.path == '/logs') }}
-        <form method="post" action="/view-as-user">
-            <button class="flex items-center gap-3 px-5 py-3 border-l-4 border-transparent hover:text-primary">
-                <i class="fa-solid fa-eye w-5 text-center"></i>View as User
-            </button>
-        </form>
+        {{ nav_group('/settings/rules', 'fa-gears', 'Settings', path.startswith('/settings'), [
+            rules_link,
+            ('/settings/connections', 'Connections', path == '/settings/connections'),
+        ]) }}
+        {{ nav_group('/runs', 'fa-laptop', 'System', path in ['/runs', '/logs'], [
+            ('/runs', 'Runs', path == '/runs'),
+            ('/logs', 'Logs', path == '/logs'),
+        ]) }}
+        {% else %}
+        {{ nav_group('/settings/rules', 'fa-gears', 'Settings', path.startswith('/settings'), [rules_link]) }}
         {% endif %}
     </nav>
 
-    {% if not admin and has_admin_login(request) %}
-    <form method="post" action="/view-as-user" class="fixed bottom-4 right-4 z-30">
-        <button class="btn btn-warning shadow-md"><i class="fa-solid fa-eye-slash"></i>Back to admin</button>
-    </form>
-    {% endif %}
-
-    <main class="pt-14 lg:pl-52">
+    <main class="pt-[60px] md:pl-[210px]">
         {% block toolbar %}{% endblock %}
-        <div class="p-4 lg:p-6">
+        <div class="p-2.5 md:p-5">
             {% block content %}{% endblock %}
         </div>
     </main>
+
+    {# links with hx-target="#window" open in here #}
+    <dialog id="window" class="window small" hx-on::after-swap="if (!this.open) this.showModal()"></dialog>
+    <script>
+        // a click next to a window closes it
+        document.addEventListener('mousedown', e => { if (e.target.matches('dialog')) e.target.close() })
+    </script>
 </body>
 </html>

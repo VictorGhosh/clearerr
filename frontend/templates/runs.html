@@ -1,29 +1,45 @@
 {% extends "base.html" %}
 {% set title = "Runs" %}
 
-{% block content %}
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Run</h2>
-<p class="text-sm text-base-content/70 mb-4">A run updates the library and removes media if more free space is needed.</p>
-<div id="status" class="max-w-3xl mb-8" hx-get="/runs/status" hx-trigger="load, every 5s"></div>
+{% block toolbar %}
+<div class="toolbar">
+    <button id="save" form="schedule" class="tool" disabled><i class="fa-solid fa-floppy-disk"></i><span>No Changes</span></button>
+</div>
+{% endblock %}
 
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Schedule</h2>
-<form class="flex flex-wrap items-end gap-4"
+{% block content %}
+<h2 class="legend">Scheduled</h2>
+<div id="status" hx-get="/runs/status" hx-trigger="load, every 5s"></div>
+
+<h2 class="legend">Schedule</h2>
+<form id="schedule"
     hx-post="/runs/schedule"
     hx-target="#status"
-    hx-on::before-request="this.querySelector('.result').textContent = ''"
-    hx-on::after-request="this.querySelector('.result').textContent = event.detail.successful ? 'Saved' : 'Failed, reload the page and try again'">
-    <label class="text-sm text-base-content/70">Run every
-        <select name="every_hours" class="select select-sm select-bordered block mt-1 text-base-content">
-            {% for hours in hour_options %}
-            <option value="{{ hours }}" {% if hours == every_hours %}selected{% endif %}>{{ 'Day' if hours == 24 else 'Hour' if hours == 1 else hours ~ ' hours' }}</option>
-            {% endfor %}
-        </select>
-    </label>
-    <label class="text-sm text-base-content/70">Starting at
-        <input type="time" name="start" value="{{ start }}" required class="input input-sm input-bordered block mt-1 text-base-content">
-    </label>
-    <button type="submit" class="btn btn-sm btn-success">Save</button>
-    <span class="result text-sm leading-8"></span>
+    oninput="setSave(false, 'Save Changes')"
+    hx-on::after-request="event.detail.successful ? setSave(true, 'No Changes') : setSave(false, 'Save Failed')">
+    <div class="field wide">
+        <label for="every_hours">Run every</label>
+        <div>
+            <select id="every_hours" name="every_hours" class="select">
+                {% for hours in hour_options %}
+                <option value="{{ hours }}" {% if hours == every_hours %}selected{% endif %}>{{ 'Day' if hours == 24 else 'Hour' if hours == 1 else hours ~ ' hours' }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="field wide">
+        <label for="start">Starting at</label>
+        <div>
+            <input type="time" id="start" name="start" value="{{ start }}" required class="input">
+            <p class="help">Server time is {{ now.strftime('%I:%M %p') }}</p>
+        </div>
+    </div>
 </form>
-<p class="text-sm text-base-content/50 mt-4">Server time is {{ now.strftime('%I:%M %p') }}</p>
+<script>
+    function setSave(disabled, label) {
+        const save = document.getElementById('save')
+        save.disabled = disabled
+        save.querySelector('span').textContent = label
+    }
+</script>
 {% endblock %}

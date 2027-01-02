@@ -2,23 +2,23 @@
 {% set title = "Removal Rules" %}
 
 {% macro setting_rows(settings) %}
-<dl class="mb-8 max-w-3xl">
+<dl class="details">
     {% for name, value in settings.items() %}
-    <div class="flex justify-between gap-4 py-2 border-b border-base-300">
+    <div>
         <dt>{{ name | replace('_', ' ') | capitalize }}</dt>
-        <dd class="text-base-content/70">{% if value is boolean %}{{ 'Yes' if value else 'No' }}{% else %}{{ value }}{% endif %}</dd>
+        <dd>{% if value is boolean %}{{ 'Yes' if value else 'No' }}{% else %}{{ value }}{% endif %}</dd>
     </div>
     {% endfor %}
 </dl>
 {% endmacro %}
 
 {% block content %}
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Goal</h2>
+<h2 class="legend">Goal</h2>
 {{ setting_rows(rules.goal) }}
 
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Scoring</h2>
-<p class="text-sm text-base-content/70 mb-2">Each field is multiplied by its weight and added up. The lowest scores are removed first.</p>
-<div class="overflow-x-auto mb-8">
+<h2 class="legend">Scoring</h2>
+<div class="notice">Each field is multiplied by its weight and added up. The lowest scores are removed first.</div>
+<div class="overflow-x-auto">
     <table class="table">
         <thead>
             <tr>
@@ -30,7 +30,7 @@
         </thead>
         <tbody>
             {% for rule in rules.ordering %}
-            <tr class="hover">
+            <tr>
                 <td>{{ rule.field | replace('_', ' ') | capitalize }}</td>
                 <td>{{ rule.weight }}</td>
                 <td>{% if rule.weight > 0 %}Higher values are kept longer{% else %}Higher values are removed sooner{% endif %}</td>
@@ -41,6 +41,6 @@
     </table>
 </div>
 
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">Thresholds</h2>
+<h2 class="legend">Thresholds</h2>
 {{ setting_rows(rules.thresholds) }}
 {% endblock %}

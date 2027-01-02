@@ -2,10 +2,10 @@
 
 {% block header %}
 <input type="hidden" id="section" name="section" value="{{ section }}">
-<label class="flex items-center gap-2 flex-1 max-w-sm border-b border-base-content/30 focus-within:border-[oklch(var(--p))]">
+<label class="flex items-center gap-2 min-w-0 w-[200px]">
     <i class="fa-solid fa-magnifying-glass text-sm"></i>
     <input type="text" placeholder="Search"
-        class="bg-transparent outline-none py-1 w-full"
+        class="bg-transparent outline-none w-full border-b border-white focus:border-transparent placeholder:text-white focus:placeholder:text-transparent"
         hx-get="/search"
         hx-trigger="keyup changed delay:300ms"
         hx-target="#media-grid"
@@ -15,16 +15,17 @@
 {% endblock %}
 
 {% block toolbar %}
-<div class="h-12 px-4 lg:px-6 bg-base-100/50 flex items-center justify-end gap-2">
-    <i class="fa-solid fa-arrow-down-wide-short"></i>
-    <select id="sort-select" name="sort" class="select select-sm bg-transparent"
-        hx-get="/search"
-        hx-trigger="change"
-        hx-target="#media-grid"
-        hx-include="input[name='q'], #section">
-        <option value="title">Title</option>
-        <option value="deletion_score">Likelihood of Removal</option>
-    </select>
+<div class="toolbar">
+    <label class="tool ml-auto"><i class="fa-solid fa-sort"></i><span>Sort</span>
+        <select id="sort-select" name="sort"
+            hx-get="/search"
+            hx-trigger="change"
+            hx-target="#media-grid"
+            hx-include="input[name='q'], #section">
+            <option value="title">Title</option>
+            <option value="deletion_score">Likelihood of Removal</option>
+        </select>
+    </label>
 </div>
 {% endblock %}
 

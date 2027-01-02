@@ -1,0 +1,16 @@
+<form hx-post="/runs/start" hx-target="#status" hx-on::after-request="this.closest('dialog').close()">
+    <input type="hidden" name="dry_run" value="{{ dry_run | lower }}">
+    <div class="window-header">Run now</div>
+    <div class="window-body">
+        <p>Start a run now?</p>
+        {% if dry_run %}
+        <p>Dry run is on, nothing will be removed.</p>
+        {% else %}
+        <p class="text-error font-bold">Dry run is off, this can permanently delete media from your server.</p>
+        {% endif %}
+    </div>
+    <div class="window-footer">
+        <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="submit" class="btn {{ 'btn-success' if dry_run else 'btn-error' }}">Run</button>
+    </div>
+</form>

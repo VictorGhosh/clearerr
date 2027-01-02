@@ -1,36 +1,83 @@
 {% extends "base.html" %}
 {% set title = "Connections" %}
+{% set missing = connections | rejectattr('is_set') | list %}
+
+{% block toolbar %}
+<div class="toolbar">
+    <button class="tool" onclick="htmx.trigger(document.body, 'test-all')"><i class="fa-solid fa-vial"></i><span>Test All</span></button>
+</div>
+{% endblock %}
 
 {% block content %}
-<h2 class="text-xl border-b border-base-300 pb-2 mb-4">API Connections</h2>
-<p class="text-sm text-base-content/70 mb-4">A connection is tested before it is saved. Saved connections are used the next time the library updates.</p>
-<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-    {% for connection in connections %}
-    <form class="bg-base-100 shadow-md p-4 flex flex-col gap-3" autocomplete="off"
+<h2 class="legend">Connections</h2>
+<div class="cards">
+    {% for connection in connections if connection.is_set %}
+    <button class="tile" onclick="document.getElementById('edit-{{ connection.name }}').showModal()">
+        <div class="tile-name">{{ connection.name }}</div>
+        <div hx-post="/settings/connections/{{ connection.name }}"
+            hx-vals='{{ {"action": "check", "url": connection.url or ""} | tojson }}'
+            hx-trigger="test-all from:body">
+            <span class="tag success">Enabled</span>
+        </div>
+    </button>
+    {% endfor %}
+    {% if missing %}
+    <button class="tile add" aria-label="Add Connection" onclick="document.getElementById('add').showModal()"><i class="fa-solid fa-plus"></i></button>
+    {% endif %}
+</div>
+
+<dialog id="add" class="window">
+    <div class="window-header">Add Connection
+        <button aria-label="Close" onclick="this.closest('dialog').close()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="window-body cards justify-center">
+        {% for connection in missing %}
+        <button class="tile" onclick="this.closest('dialog').close(); document.getElementById('edit-{{ connection.name }}').showModal()">
+            <div class="tile-name text-center">{{ connection.name }}</div>
+        </button>
+        {% endfor %}
+    </div>
+    <div class="window-footer">
+        <button class="btn" onclick="this.closest('dialog').close()">Close</button>
+    </div>
+</dialog>
+
+{% for connection in connections %}
+<dialog id="edit-{{ connection.name }}" class="window" onclose="this.querySelector('form').reset(); this.querySelector('.result').textContent = ''">
+    <form autocomplete="off"
         hx-post="/settings/connections/{{ connection.name }}"
         hx-target="find .result"
         hx-on::after-request="if (!event.detail.successful) this.querySelector('.result').textContent = 'Failed, reload the page and try again'">
-        <h3 class="text-lg">{{ connection.name }}</h3>
-        {% if connection.has_url %}
-        <label class="text-sm text-base-content/70">URL
-            <input type="url" name="url" value="{{ connection.url or '' }}" placeholder="http://x.x.x.x:port" required
-                class="input input-sm input-bordered w-full mt-1 text-base-content">
-        </label>
-        {% endif %}
-        {% if connection.needs_key %}
-        <label class="text-sm text-base-content/70">API Key
-            <input type="password" name="key" autocomplete="new-password"
-                placeholder="{{ 'Saved, only fill in to change it' if connection.has_key else 'Not set' }}"
-                class="input input-sm input-bordered w-full mt-1 text-base-content">
-        </label>
-        {% endif %}
-        <div class="flex items-center gap-2 mt-auto">
-            <button type="submit" name="action" value="test" class="btn btn-sm">Test</button>
-            <button type="submit" name="action" value="save" class="btn btn-sm btn-success">Save</button>
-            <span class="htmx-indicator loading loading-spinner loading-sm"></span>
+        <div class="window-header">{{ 'Edit' if connection.is_set else 'Add' }} Connection - {{ connection.name }}
+            <button type="button" aria-label="Close" onclick="this.closest('dialog').close()"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <div class="result text-sm min-h-5"></div>
+        <div class="window-body">
+            <div class="result"></div>
+            {% if connection.has_url %}
+            <div class="field">
+                <label for="url-{{ connection.name }}">URL</label>
+                <div>
+                    <input type="url" id="url-{{ connection.name }}" name="url" value="{{ connection.url or '' }}" placeholder="http://x.x.x.x:port" required class="input">
+                </div>
+            </div>
+            {% endif %}
+            {% if connection.needs_key %}
+            <div class="field">
+                <label for="key-{{ connection.name }}">API Key</label>
+                <div>
+                    <input type="password" id="key-{{ connection.name }}" name="key" autocomplete="new-password" placeholder="{{ '••••••••' if connection.has_key }}" class="input">
+                    {% if connection.has_key %}<p class="help">Leave empty to keep the saved key</p>{% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        <div class="window-footer">
+            <span class="htmx-indicator loading loading-spinner loading-sm"></span>
+            <button type="submit" name="action" value="test" class="btn">Test</button>
+            <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+            <button type="submit" name="action" value="save" class="btn">Save</button>
+        </div>
     </form>
-    {% endfor %}
-</div>
+</dialog>
+{% endfor %}
 {% endblock %}

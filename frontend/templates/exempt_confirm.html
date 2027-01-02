@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "partials/window.html" if "HX-Request" in request.headers else "base.html" %}
 
 {% block content %}
-<div class="max-w-lg mx-auto bg-base-100 shadow-lg">
-    <h1 class="text-lg px-5 py-3 border-b border-base-300">{% if item.exempted_at %}Unexempt{% else %}Exempt{% endif %} - {{ item.title }}</h1>
-    <div class="flex gap-5 p-5">
+<div class="max-w-[480px] mx-auto bg-base-100">
+    <div class="window-header">{% if item.exempted_at %}Unexempt{% else %}Exempt{% endif %} - {{ item.title }}</div>
+    <div class="window-body flex gap-5">
         {% if item.poster_url %}
         <img src="{{ item.poster_url }}" alt="" class="w-28 self-start" />
         {% endif %}
@@ -15,11 +15,9 @@
             {% endif %}
         </p>
     </div>
-    <div class="flex justify-end gap-2 px-5 py-3 border-t border-base-300">
-        <a href="/" class="btn btn-sm">Cancel</a>
-        <form method="post" action="/exempt/toggle/{{ item.rating_key }}">
-            <button type="submit" class="btn btn-sm btn-success">Confirm</button>
-        </form>
-    </div>
+    <form method="post" action="/exempt/toggle/{{ item.rating_key }}" class="window-footer">
+        {% include "partials/cancel.html" %}
+        <button type="submit" class="btn btn-success">Confirm</button>
+    </form>
 </div>
 {% endblock %}
