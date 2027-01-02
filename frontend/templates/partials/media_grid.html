@@ -24,6 +24,10 @@
 </div>
 {% endmacro %}
 
+{% macro link(url, label) %}
+<a href="{{ url }}" target="_blank" rel="noopener" class="tag bg-base-300 hover:bg-primary">{{ label }}</a>
+{% endmacro %}
+
 {% for media_type, label in [('movie', 'Movies'), ('show', 'TV Shows')] if not section or section == media_type %}
 {% set items = media | selectattr('media_type', 'equalto', media_type) | list %}
 <details open class="mb-8">
@@ -44,6 +48,18 @@
             <div class="p-2 text-center">
                 <h2 class="text-sm truncate" title="{{ item.title }}">{{ item.title }}</h2>
                 <p class="text-xs text-base-content/50">{{ item.size | humansize or 'Unknown size' }}</p>
+                <div class="mt-1">
+                    {% if plex_id %}
+                    {{ link('https://app.plex.tv/desktop/#!/server/' ~ plex_id ~ '/details?key=%2Flibrary%2Fmetadata%2F' ~ item.rating_key, 'Plex') }}
+                    {% endif %}
+                    {% if jellyfin_url %}
+                    {# clearerr does not know the ids in jellyfin, so search for the title #}
+                    {{ link(jellyfin_url ~ '/web/#/search?query=' ~ item.title | urlencode, 'Jellyfin') }}
+                    {% endif %}
+                    {% if seerr_url and item.tmdb_key %}
+                    {{ link(seerr_url ~ ('/movie/' if media_type == 'movie' else '/tv/') ~ item.tmdb_key, 'Seerr') }}
+                    {% endif %}
+                </div>
                 {{ actions(item) }}
                 {% if media_type == 'show' %}
                 <details class="mt-2 text-left">

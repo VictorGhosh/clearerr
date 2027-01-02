@@ -51,6 +51,7 @@ class Plex_API():
     def get_api_query(self, query, params={}) -> dict | list | None:
         '''
         get a response to api query. valid queries:
+        get_identity - no params, id of the server is under machineIdentifier
         get_libraries - no params, most data is under {'Directory': []}
         get_library_items - params section_id for library id, most data is under {Metadata: []}
         get_metadata - params rating_key for target media
@@ -61,6 +62,10 @@ class Plex_API():
         query = query.strip().lower()
 
         match query:
+            # Id of the server, needed for links to plex
+            case 'get_identity':
+                return self._get_resp("/identity")
+
             # Library names, ids, path, etc. under {'Directory': []}
             case 'get_libraries':
                 return self._get_resp("/library/sections")

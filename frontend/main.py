@@ -52,14 +52,23 @@ CONNECTIONS = {
     "Sonarr": (Sonarr_API, "SONARR_URL", "SONARR_KEY"),
     "Radarr": (Radarr_API, "RADARR_URL", "RADARR_KEY"),
     "Seerr": (Seerr_API, "SEERR_URL", "SEERR_KEY"),
+    "Jellyfin": (None, None, None), # only has a public url
     "TMDB": (Tmdb_API, None, "TMDB_TOKEN"), # url never changes
     "Prometheus": (Prometheus_API, "PROMETHEUS_URL", None), # no login
 }
 
+# where users can open them, for the links on the library page. also need to be in config.CONNECTIONS
+PUBLIC_URLS = {
+    "Seerr": "SEERR_PUBLIC_URL",
+    "Jellyfin": "JELLYFIN_PUBLIC_URL",
+}
+
 connection_health = {} # name and if it worked, for /metrics
+plex_id = None # links to plex need the id of the server
 
 def check_connections():
     '''runs in the background every 5 minutes, so /metrics never has to wait for the other apps'''
+    global plex_id
     while True:
         for name, (api, url_setting, key_setting) in CONNECTIONS.items():
             args = {}
@@ -68,11 +77,13 @@ def check_connections():
             if key_setting:
                 args["api_key"] = getattr(config, key_setting)
             # not set up, so it can not be down either
-            if not all(args.values()):
+            if not api or not all(args.values()):
                 continue
 
             try:
                 connection_health[name] = api(**args).test_connection() is None
+                if name == "Plex" and connection_health[name]:
+                    plex_id = api(**args).get_api_query('get_identity')['machineIdentifier']
             except Exception as e:
                 log.error(f"Failed to check {name}: {e}")
                 connection_health[name] = False
@@ -197,6 +208,10 @@ def get_rules() -> dict:
     with open(config._RULES_PATH) as f:
         return yaml.safe_load(f)
 
+def get_links() -> dict:
+    '''what the links on the library page start with, the ones that are not set are hidden'''
+    return {"plex_id": plex_id, "seerr_url": config.SEERR_PUBLIC_URL, "jellyfin_url": config.JELLYFIN_PUBLIC_URL}
+
 def run_status(request: Request, running: bool, error: str | None = None):
     return templates.TemplateResponse(request=request, name="partials/run_status.html", context={
         "running": running,
@@ -217,7 +232,7 @@ def index(request: Request, section: str = ""):
     if not has_library() and is_admin(request):
         return RedirectResponse(url="/settings/connections")
     media, seasons = get_library()
-    return templates.TemplateResponse(request=request, name="index.html", context={"media": media, "seasons": seasons, "section": section})
+    return templates.TemplateResponse(request=request, name="index.html", context={"media": media, "seasons": seasons, "section": section, **get_links()})
 
 @app.get("/stats")
 def stats(request: Request):
@@ -307,19 +322,24 @@ def settings_rules(request: Request):
 def settings_connections(request: Request):
     # never send the keys to the page, only if they are set
     connections = []
-    for name, (_, url_setting, key_setting) in CONNECTIONS.items():
+    for name, (api, url_setting, key_setting) in CONNECTIONS.items():
+        public_setting = PUBLIC_URLS.get(name)
+        required = [setting for setting in (url_setting, key_setting) if setting] or [public_setting]
         connections.append({
             "name": name,
+            "has_test": api is not None,
             "has_url": url_setting is not None,
             "url": getattr(config, url_setting) if url_setting else None,
             "needs_key": key_setting is not None,
             "has_key": bool(key_setting and getattr(config, key_setting)),
-            "is_set": all(getattr(config, setting) for setting in (url_setting, key_setting) if setting),
+            "has_public_url": public_setting is not None,
+            "public_url": getattr(config, public_setting) if public_setting else None,
+            "is_set": all(getattr(config, setting) for setting in required),
         })
     return templates.TemplateResponse(request=request, name="settings_connections.html", context={"connections": connections})
 
 @app.post("/settings/connections/{name}", dependencies=[Depends(require_admin), Depends(require_htmx)])
-def connection_submit(request: Request, name: str, action: str = Form(), url: str = Form(""), key: str = Form("")):
+def connection_submit(request: Request, name: str, action: str = Form(), url: str = Form(""), key: str = Form(""), public_url: str = Form("")):
     '''test a connection, and save it if the test passed and action is save. action is check for the label on a card'''
     if name not in CONNECTIONS:
         raise HTTPException(status_code=404, detail="Unknown connection")
@@ -332,8 +352,12 @@ def connection_submit(request: Request, name: str, action: str = Form(), url: st
     if key_setting:
         # the page does not know the key, empty means it was not changed
         args["api_key"] = changes[key_setting] = key.strip() or getattr(config, key_setting)
+    if name in PUBLIC_URLS:
+        changes[PUBLIC_URLS[name]] = public_url.strip().rstrip("/")
 
-    if not all(args.values()):
+    if not api:
+        error = None # nothing to test
+    elif not all(args.values()):
         error = "URL or API key is missing"
     else:
         error = api(**args).test_connection()
@@ -371,7 +395,7 @@ def view_as_user(request: Request):
 @app.get("/search")
 def search(request: Request, q: str = "", sort: str = "title", section: str = ""):
     media, seasons = get_library(q, sort)
-    return templates.TemplateResponse(request=request, name="partials/media_grid.html", context={"media": media, "seasons": seasons, "section": section})
+    return templates.TemplateResponse(request=request, name="partials/media_grid.html", context={"media": media, "seasons": seasons, "section": section, **get_links()})
 
 @app.get("/exempt/confirm/{rating_key}")
 def exempt_confirm(request: Request, rating_key: str):

@@ -37,6 +37,10 @@ class Config:
 
     PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL") # "http://x.x.x.x:9090"
 
+    # for the links on the library page, only set on the connections page
+    SEERR_PUBLIC_URL = None
+    JELLYFIN_PUBLIC_URL = None
+
     # no longer in use, only here for grafana_api.py
     GRAFANA_URL = os.environ.get("GRAFANA_URL") # "http://x.x.x.x:3000"
     GRAFANA_TOKEN = os.environ.get("GRAFANA_TOKEN")
@@ -72,7 +76,8 @@ class Config:
         "TAUTULLI_URL", "TAUTULLI_KEY",
         "SONARR_URL", "SONARR_KEY",
         "RADARR_URL", "RADARR_KEY",
-        "SEERR_URL", "SEERR_KEY",
+        "SEERR_URL", "SEERR_KEY", "SEERR_PUBLIC_URL",
+        "JELLYFIN_PUBLIC_URL",
         "TMDB_TOKEN",
         "PROMETHEUS_URL",
     ]

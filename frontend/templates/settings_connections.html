@@ -14,7 +14,7 @@
     {% for connection in connections if connection.is_set %}
     <button class="tile" onclick="document.getElementById('edit-{{ connection.name }}').showModal()">
         <div class="tile-name">{{ connection.name }}</div>
-        <div hx-post="/settings/connections/{{ connection.name }}"
+        <div {% if connection.has_test %}hx-post="/settings/connections/{{ connection.name }}"{% endif %}
             hx-vals='{{ {"action": "check", "url": connection.url or ""} | tojson }}'
             hx-trigger="test-all from:body">
             <span class="tag success">Enabled</span>
@@ -70,10 +70,21 @@
                 </div>
             </div>
             {% endif %}
+            {% if connection.has_public_url %}
+            <div class="field">
+                <label for="public-url-{{ connection.name }}">Public URL</label>
+                <div>
+                    <input type="url" id="public-url-{{ connection.name }}" name="public_url" value="{{ connection.public_url or '' }}" placeholder="https://{{ connection.name | lower }}.example.com" class="input">
+                    <p class="help">Where users open {{ connection.name }}, for the links in the library. Leave empty for no links</p>
+                </div>
+            </div>
+            {% endif %}
         </div>
         <div class="window-footer">
             <span class="htmx-indicator loading loading-spinner loading-sm"></span>
+            {% if connection.has_test %}
             <button type="submit" name="action" value="test" class="btn">Test</button>
+            {% endif %}
             <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
             <button type="submit" name="action" value="save" class="btn">Save</button>
         </div>
