@@ -38,7 +38,8 @@ class Tautulli_API:
             log.error("Error making API request: Request timed out.")
             return None
         except requests.exceptions.RequestException as e:
-            log.error(f"Error making Tautulli API request: {e}")
+            # the key is part of the url in these errors
+            log.error(f"Error making Tautulli API request: {str(e).replace(str(self.api_key), 'hidden')}")
             return None
         
         # json parsing errors
