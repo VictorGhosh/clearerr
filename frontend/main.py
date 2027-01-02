@@ -4,10 +4,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import sqlite3
 import yaml
+import logging
 import os
 import time
+from contextlib import asynccontextmanager
 from ipaddress import ip_address, ip_network
 from pathlib import Path
+from threading import Thread
 from datetime import datetime, time as dt_time
 from typing import Literal
 
@@ -29,7 +32,14 @@ BASE_DIR = Path(__file__).resolve().parent
 LOGS_PER_PAGE = 100
 HOUR_OPTIONS = [1, 2, 3, 4, 6, 8, 12, 24] # has to fit in a day
 
-app = FastAPI()
+log = logging.getLogger(__name__)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Thread(target=check_connections, daemon=True).start()
+    yield
+
+app = FastAPI(lifespan=lifespan)
 cloudflare = Cloudflare_API()
 
 # made by the backend, the folder is missing until it has run with Prometheus connected
@@ -45,6 +55,28 @@ CONNECTIONS = {
     "TMDB": (Tmdb_API, None, "TMDB_TOKEN"), # url never changes
     "Prometheus": (Prometheus_API, "PROMETHEUS_URL", None), # no login
 }
+
+connection_health = {} # name and if it worked, for /metrics
+
+def check_connections():
+    '''runs in the background every 5 minutes, so /metrics never has to wait for the other apps'''
+    while True:
+        for name, (api, url_setting, key_setting) in CONNECTIONS.items():
+            args = {}
+            if url_setting:
+                args["base_url"] = getattr(config, url_setting)
+            if key_setting:
+                args["api_key"] = getattr(config, key_setting)
+            # not set up, so it can not be down either
+            if not all(args.values()):
+                continue
+
+            try:
+                connection_health[name] = api(**args).test_connection() is None
+            except Exception as e:
+                log.error(f"Failed to check {name}: {e}")
+                connection_health[name] = False
+        time.sleep(300)
 
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
@@ -224,7 +256,7 @@ def metrics():
         raise HTTPException(status_code=503, detail="No library yet")
 
     conn = get_db()
-    data = get_metrics(conn, get_rules())
+    data = get_metrics(conn, get_rules(), dict(connection_health))
     conn.close()
     return Response(data, media_type="text/plain; version=0.0.4")
 

@@ -1,8 +1,9 @@
 from prometheus_client import CollectorRegistry, Gauge, generate_latest
 
 from backend.api.os_storage import OS_Storage
+from backend.util.run_util import get_last_run, get_next_run, is_running
 
-def get_metrics(conn, rules: dict) -> bytes:
+def get_metrics(conn, rules: dict, connections: dict) -> bytes:
     '''Everything on /metrics for Prometheus. Only totals, anyone who can open Clearerr can open it'''
     # new registry each time, all the values are read from the database and disk anyway
     registry = CollectorRegistry()
@@ -36,5 +37,20 @@ def get_metrics(conn, rules: dict) -> bytes:
 
     target = Gauge("clearerr_target_free_bytes", "Free space that cleanup aims for", registry=registry)
     target.set(rules["goal"]["free_percentage"] * 0.01 * disk_total)
+
+    Gauge("clearerr_dry_run", "1 if nothing is really removed", registry=registry).set(rules["goal"]["dry_run"])
+    Gauge("clearerr_running", "1 during a run", registry=registry).set(is_running())
+    last_run = get_last_run()
+    if last_run and "finished_at" in last_run: # not in files from older versions
+        Gauge("clearerr_last_run_timestamp_seconds", "When the last run finished", registry=registry).set(last_run["finished_at"])
+        Gauge("clearerr_last_run_duration_seconds", "How long the last run took", registry=registry).set(last_run["finished_at"] - last_run["started_at"])
+        Gauge("clearerr_last_run_success", "1 if the last run did not fail", registry=registry).set(not last_run["failed"])
+    next_run = get_next_run()
+    if next_run:
+        Gauge("clearerr_next_run_timestamp_seconds", "When the next run starts", registry=registry).set(next_run.timestamp())
+
+    connection_up = Gauge("clearerr_connection_up", "1 if the app answered the last check", ["app"], registry=registry)
+    for name, up in connections.items():
+        connection_up.labels(name).set(up)
 
     return generate_latest(registry)

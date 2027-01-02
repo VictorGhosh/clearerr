@@ -4,6 +4,7 @@ import os
 import struct
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta
 
 from settings.config import config, BASE_DIR
@@ -54,7 +55,7 @@ def is_running() -> bool:
 
 def save_last_run(started_at: float, failed: bool) -> None:
     with open(config._LAST_RUN_PATH, "w") as f:
-        json.dump({"started_at": started_at, "failed": failed}, f)
+        json.dump({"started_at": started_at, "finished_at": time.time(), "failed": failed}, f)
 
 def get_last_run() -> dict | None:
     if not os.path.exists(config._LAST_RUN_PATH):
